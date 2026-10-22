@@ -1,0 +1,139 @@
+import styles from './InspectorSidebar.module.css'
+import { useEditorStore } from '../store/useEditorStore'
+import { getDefinition } from '../data/catalog'
+import { ROOM_LIMITS } from '../data/room'
+import type { RoomDimensions } from '../types'
+import { FurnitureIcon } from './FurnitureIcon'
+
+export function InspectorSidebar() {
+  const room = useEditorStore((s) => s.room)
+  const setRoomDimensions = useEditorStore((s) => s.setRoomDimensions)
+  const objects = useEditorStore((s) => s.objects)
+  const selectedId = useEditorStore((s) => s.selectedId)
+  const rotateSelected = useEditorStore((s) => s.rotateSelected)
+  const deleteSelected = useEditorStore((s) => s.deleteSelected)
+
+  const selected = objects.find((o) => o.id === selectedId) ?? null
+  const selectedDef = selected ? getDefinition(selected.definitionId) : undefined
+
+  const floorArea = room.length * room.width
+
+  const onDim = (key: keyof RoomDimensions, value: string) => {
+    const n = Number(value)
+    if (!Number.isFinite(n)) return
+    setRoomDimensions({ [key]: n } as Partial<RoomDimensions>)
+  }
+
+  return (
+    <aside className={styles.sidebar} aria-label="Inspector">
+      <div className={styles.scroll}>
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Room</h2>
+          <div className={styles.dimGrid}>
+            <DimField
+              label="Length"
+              value={room.length}
+              min={ROOM_LIMITS.length.min}
+              max={ROOM_LIMITS.length.max}
+              onChange={(v) => onDim('length', v)}
+            />
+            <DimField
+              label="Width"
+              value={room.width}
+              min={ROOM_LIMITS.width.min}
+              max={ROOM_LIMITS.width.max}
+              onChange={(v) => onDim('width', v)}
+            />
+            <DimField
+              label="Height"
+              value={room.height}
+              min={ROOM_LIMITS.height.min}
+              max={ROOM_LIMITS.height.max}
+              onChange={(v) => onDim('height', v)}
+            />
+          </div>
+          <dl className={styles.infoList}>
+            <InfoRow label="Floor area" value={`${floorArea.toFixed(1)} m\u00b2`} />
+          </dl>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Selection</h2>
+          {selected && selectedDef ? (
+            <div className={styles.selection}>
+              <div className={styles.selHeader}>
+                <span className={styles.selIcon}>
+                  <FurnitureIcon kind={selectedDef.kind} size={24} />
+                </span>
+                <div>
+                  <div className={styles.selName}>{selectedDef.label}</div>
+                  <div className={styles.selMeta}>
+                    {selectedDef.dimensions.width} x {selectedDef.dimensions.depth} x{' '}
+                    {selectedDef.dimensions.height} m
+                  </div>
+                </div>
+              </div>
+              <div className={styles.actions}>
+                <button className={styles.btn} onClick={() => rotateSelected(-1)}>
+                  Rotate left
+                </button>
+                <button className={styles.btn} onClick={() => rotateSelected(1)}>
+                  Rotate right
+                </button>
+                <button
+                  className={`${styles.btn} ${styles.danger}`}
+                  onClick={() => deleteSelected()}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className={styles.muted}>Click an object to edit it.</p>
+          )}
+        </section>
+      </div>
+    </aside>
+  )
+}
+
+function DimField({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className={styles.dimField}>
+      <span className={styles.dimLabel}>{label}</span>
+      <div className={styles.dimInputWrap}>
+        <input
+          className={styles.dimInput}
+          type="number"
+          step={0.1}
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <span className={styles.unit}>m</span>
+      </div>
+    </label>
+  )
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={styles.infoRow}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  )
+}

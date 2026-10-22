@@ -1,0 +1,48 @@
+import { useCallback, useRef, useState } from 'react'
+import styles from './Viewport.module.css'
+import { Scene, type SceneHandle } from '../scene/Scene'
+import { useEditorStore } from '../store/useEditorStore'
+
+export function Viewport() {
+  const [showGrid, setShowGrid] = useState(true)
+  const sceneRef = useRef<SceneHandle | null>(null)
+
+  const objectCount = useEditorStore((s) => s.objects.length)
+  const placing = useEditorStore((s) => s.placingDefinitionId)
+
+  const handleReady = useCallback((handle: SceneHandle) => {
+    sceneRef.current = handle
+  }, [])
+
+  return (
+    <div className={styles.viewport}>
+      <Scene showGrid={showGrid} onReady={handleReady} />
+
+      <div className={styles.controls}>
+        <button
+          className={styles.ctrl}
+          onClick={() => sceneRef.current?.resetCamera()}
+          title="Reset the camera"
+        >
+          Reset view
+        </button>
+        <button
+          className={`${styles.ctrl} ${showGrid ? styles.ctrlActive : ''}`}
+          onClick={() => setShowGrid((g) => !g)}
+          aria-pressed={showGrid}
+          title="Toggle the floor grid"
+        >
+          Grid
+        </button>
+      </div>
+
+      {objectCount === 0 && !placing && (
+        <div className={styles.hint}>Pick an object from the catalog, then click the floor.</div>
+      )}
+
+      {placing && (
+        <div className={styles.hint}>Click the floor to place. Esc to cancel.</div>
+      )}
+    </div>
+  )
+}

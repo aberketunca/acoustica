@@ -1,0 +1,50 @@
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/*
+ * The viewport fills the stage; catalog and inspector float above it as
+ * building tool panels, so the 3D room dominates the screen rather than
+ * sitting inside a dashboard.
+ */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.panelLeft,
+.panelRight {
+  position: absolute;
+  top: 14px;
+  /* Cap height so panels can scroll, but size to content when short so they
+     read as floating tool palettes rather than full height dashboard columns. */
+  max-height: calc(100% - 28px);
+  display: flex;
+  pointer-events: none;
+  z-index: 5;
+}
+.panelLeft {
+  left: 14px;
+}
+.panelRight {
+  right: 14px;
+}
+
+@media (max-width: 1024px) {
+  .panelLeft,
+  .panelRight {
+    top: 10px;
+    max-height: calc(100% - 20px);
+  }
+  .panelLeft {
+    left: 10px;
+  }
+  .panelRight {
+    right: 10px;
+  }
+}
