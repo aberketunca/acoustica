@@ -43,8 +43,8 @@ export function Scene({ showGrid, onReady }: SceneProps) {
         useEditorStore.getState().selectObject(null)
       }}
     >
-      <color attach="background" args={['#15161a']} />
-      <fog attach="fog" args={['#15161a', 18, 40]} />
+      <color attach="background" args={['#cfe0f2']} />
+      <fog attach="fog" args={['#cfe0f2', 22, 48]} />
       <Lighting />
       <SceneContents showGrid={showGrid} onReady={onReady} camStart={camStart} />
     </Canvas>

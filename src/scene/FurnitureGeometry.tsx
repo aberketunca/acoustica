@@ -85,12 +85,12 @@ function Bed({ w, dp, h, color }: BoxProps) {
         <boxGeometry args={[w, frameH, dp]} />
         <meshStandardMaterial color={color} roughness={0.8} />
       </mesh>
-      {/* Mattress */}
+      {/* Duvet */}
       <mesh position={[0, frameH + mattressH / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[w * 0.94, mattressH, dp * 0.96]} />
-        <meshStandardMaterial color="#cdbfae" roughness={0.9} />
+        <meshStandardMaterial color="#7fb0d8" roughness={0.9} />
       </mesh>
-      {/* Pillows at the head (−Z end) */}
+      {/* Pillows at the head (-Z end) */}
       {[-1, 1].map((side) => (
         <mesh
           key={side}
@@ -98,7 +98,7 @@ function Bed({ w, dp, h, color }: BoxProps) {
           castShadow
         >
           <boxGeometry args={[pillowW, pillowH, pillowD]} />
-          <meshStandardMaterial color="#e8e2d6" roughness={0.95} />
+          <meshStandardMaterial color="#fbf4e8" roughness={0.95} />
         </mesh>
       ))}
     </group>
@@ -149,7 +149,7 @@ function Desk({ w, dp, h, color }: BoxProps) {
       ].map(([x, z], i) => (
         <mesh key={i} position={[x, legH / 2, z]} castShadow>
           <boxGeometry args={[legT, legH, legT]} />
-          <meshStandardMaterial color="#232327" roughness={0.6} metalness={0.2} />
+          <meshStandardMaterial color="#6b5440" roughness={0.6} metalness={0.1} />
         </mesh>
       ))}
     </group>
@@ -175,11 +175,11 @@ function Chair({ w, dp, h, color }: BoxProps) {
       {/* Center post + base */}
       <mesh position={[0, seatH / 2, 0]} castShadow>
         <cylinderGeometry args={[0.04, 0.04, seatH, 12]} />
-        <meshStandardMaterial color="#1c1c20" metalness={0.4} roughness={0.5} />
+        <meshStandardMaterial color="#4a4a52" metalness={0.4} roughness={0.5} />
       </mesh>
       <mesh position={[0, 0.03, 0]} castShadow>
         <cylinderGeometry args={[w * 0.45, w * 0.45, 0.04, 16]} />
-        <meshStandardMaterial color="#1c1c20" metalness={0.4} roughness={0.5} />
+        <meshStandardMaterial color="#4a4a52" metalness={0.4} roughness={0.5} />
       </mesh>
     </group>
   )

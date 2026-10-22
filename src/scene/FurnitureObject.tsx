@@ -12,9 +12,11 @@ interface Props {
   onStartDrag: (id: string, event: ThreeEvent<PointerEvent>) => void
 }
 
+const SELECT = '#48c3ff'
+
 /**
  * A placed furniture instance: positions/rotates the geometry and renders a
- * selection affordance (highlight box + accent edges) when selected.
+ * selection affordance (glowing floor tile + accent edges) when selected.
  */
 export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }: Props) {
   const { width, depth, height } = def.dimensions
@@ -34,6 +36,14 @@ export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }
     >
       <FurnitureGeometry def={def} />
 
+      {/* Build mode style selection tile on the surface under the object */}
+      {selected && (
+        <mesh position={[0, -object.baseY + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[width + 0.12, depth + 0.12]} />
+          <meshBasicMaterial color={SELECT} transparent opacity={0.3} depthWrite={false} />
+        </mesh>
+      )}
+
       {/* Interaction / selection volume */}
       <mesh
         position={[0, height / 2, 0]}
@@ -46,11 +56,11 @@ export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }
         <boxGeometry args={boxArgs} />
         <meshBasicMaterial
           transparent
-          opacity={selected ? 0.08 : 0}
-          color="#4c8dff"
+          opacity={selected ? 0.1 : 0}
+          color={SELECT}
           depthWrite={false}
         />
-        {selected && <Edges scale={1} threshold={15} color="#4c8dff" />}
+        {selected && <Edges scale={1} threshold={15} color={SELECT} />}
       </mesh>
     </group>
   )
