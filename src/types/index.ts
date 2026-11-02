@@ -88,3 +88,23 @@ export interface RoomDimensions {
   height: number
 }
 
+/** The six octave band centre frequencies (Hz) used for the RT60 estimate. */
+export const FREQUENCY_BANDS = [125, 250, 500, 1000, 2000, 4000] as const
+export type FrequencyBand = (typeof FREQUENCY_BANDS)[number]
+
+/**
+ * Per octave band sound absorption coefficients, one value per entry in
+ * {@link FREQUENCY_BANDS}. Each value is between 0 (fully reflective) and about
+ * 1 (fully absorptive). These are representative published values, not measured
+ * for a specific product.
+ */
+export type AbsorptionBands = readonly [number, number, number, number, number, number]
+
+/** Result of an RT60 estimate, one reverberation time (seconds) per band. */
+export interface Rt60Estimate {
+  /** RT60 seconds per entry in {@link FREQUENCY_BANDS}. */
+  seconds: readonly number[]
+  /** Room volume used, cubic meters. */
+  volumeM3: number
+}
+

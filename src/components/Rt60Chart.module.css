@@ -1,0 +1,36 @@
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.bar {
+  fill: var(--accent);
+}
+/* A bar whose value exceeds the chart ceiling is drawn in a warmer tone so a
+   very reverberant room reads differently from a controlled one. */
+.barClipped {
+  fill: #e8a24c;
+}
+
+.yLabel {
+  fill: var(--text-faint);
+  font-size: 8px;
+  text-anchor: end;
+  font-variant-numeric: tabular-nums;
+}
+.xLabel {
+  fill: var(--text-muted);
+  font-size: 8.5px;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+}

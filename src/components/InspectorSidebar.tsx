@@ -1,9 +1,12 @@
+import { useMemo } from 'react'
 import styles from './InspectorSidebar.module.css'
 import { useEditorStore } from '../store/useEditorStore'
 import { getDefinition } from '../data/catalog'
 import { ROOM_LIMITS } from '../data/room'
 import type { RoomDimensions } from '../types'
 import { FurnitureIcon } from './FurnitureIcon'
+import { estimateRt60 } from '../acoustics/rt60'
+import { Rt60Chart } from './Rt60Chart'
 
 export function InspectorSidebar() {
   const room = useEditorStore((s) => s.room)
@@ -17,6 +20,11 @@ export function InspectorSidebar() {
   const selectedDef = selected ? getDefinition(selected.definitionId) : undefined
 
   const floorArea = room.length * room.width
+
+  // Recompute the RT60 estimate whenever the room or its contents change.
+  const rt60 = useMemo(() => estimateRt60(room, objects), [room, objects])
+  // Mid band average (500 Hz and 1 kHz) as a single friendly summary number.
+  const midAverage = (rt60.seconds[2] + rt60.seconds[3]) / 2
 
   const onDim = (key: keyof RoomDimensions, value: string) => {
     const n = Number(value)
@@ -91,6 +99,17 @@ export function InspectorSidebar() {
           ) : (
             <p className={styles.muted}>Click an object to edit it.</p>
           )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Reverb time</h2>
+          <Rt60Chart seconds={rt60.seconds} />
+          <dl className={styles.infoList}>
+            <InfoRow label="Mid RT60" value={`${midAverage.toFixed(2)} s`} />
+          </dl>
+          <p className={styles.estimateNote}>
+            Rough estimate from room size and typical material values. Not a measurement.
+          </p>
         </section>
       </div>
     </aside>

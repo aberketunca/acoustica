@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { ContactShadows, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { useEditorStore } from '../store/useEditorStore'
@@ -162,6 +162,17 @@ function SceneContents({ showGrid, onReady, camStart }: ContentsProps) {
         onFloorPointerDown={handleFloorPointerDown}
         onFloorPointerMove={handleFloorPointerMove}
         onFloorPointerUp={endDrag}
+      />
+
+      {/* Soft contact shadows ground the furniture for a friendlier look. */}
+      <ContactShadows
+        position={[0, 0.004, 0]}
+        scale={Math.max(room.length, room.width) * 1.4}
+        resolution={1024}
+        blur={2.4}
+        opacity={0.4}
+        far={room.height}
+        color="#3a2a18"
       />
 
       {objects.map((obj) => {

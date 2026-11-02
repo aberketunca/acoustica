@@ -16,7 +16,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Bedroom',
     kind: 'bed',
     dimensions: { width: 1.4, depth: 2.0, height: 0.6 },
-    color: '#6d5a48',
+    color: '#9c7b56',
   },
   {
     id: 'wardrobe',
@@ -25,7 +25,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Bedroom',
     kind: 'wardrobe',
     dimensions: { width: 1.0, depth: 0.6, height: 2.0 },
-    color: '#5a4a3a',
+    color: '#a07d56',
   },
   {
     id: 'bookshelf',
@@ -34,7 +34,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Bedroom',
     kind: 'bookshelf',
     dimensions: { width: 0.9, depth: 0.3, height: 1.8 },
-    color: '#4f4034',
+    color: '#95724d',
   },
 
   // Studio
@@ -45,7 +45,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Studio',
     kind: 'desk',
     dimensions: { width: 1.4, depth: 0.7, height: 0.74 },
-    color: '#3f3f46',
+    color: '#8a6b49',
   },
   {
     id: 'chair',
@@ -83,7 +83,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Acoustic Treatment',
     kind: 'acousticPanel',
     dimensions: { width: 0.6, depth: 0.08, height: 1.2 },
-    color: '#3b4252',
+    color: '#5b7a8c',
   },
   {
     id: 'bass-trap',
@@ -92,7 +92,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Acoustic Treatment',
     kind: 'bassTrap',
     dimensions: { width: 0.4, depth: 0.4, height: 1.2 },
-    color: '#434c5e',
+    color: '#6a7f94',
   },
   {
     id: 'rug',
