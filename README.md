@@ -1,6 +1,6 @@
 # acoustica
 
-akustikko is a browser-based 3D room builder for acoustic planning. You build a room,
+acoustica is a browser-based 3D room builder for acoustic planning. You build a room,
 set its dimensions, and arrange furniture and studio equipment from a catalog, viewed
 in an elevated Sims style perspective with a freely rotatable camera.
 
