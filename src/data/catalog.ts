@@ -3,29 +3,28 @@ import type { FurnitureDefinition } from '../types'
 /**
  * The furniture and equipment catalog, static template data.
  *
- * Dimensions are realistic approximate real world sizes in meters. Colors are
- * chosen to read clearly against warm wood flooring and neutral walls while
- * keeping the geometry simple.
+ * Dimensions are real world sizes in meters. Items backed by a glTF model use
+ * that model's measured bounding box.
  */
 export const CATALOG: FurnitureDefinition[] = [
   // Bedroom
   {
     id: 'bed',
     label: 'Bed',
-    description: 'Double bed with frame, mattress and pillows.',
+    description: 'Double bed.',
     category: 'Bedroom',
     kind: 'bed',
     dimensions: { width: 1.4, depth: 2.0, height: 0.6 },
-    color: '#9c7b56',
+    color: '#8a6a48',
   },
   {
     id: 'wardrobe',
     label: 'Wardrobe',
-    description: 'Tall two door wardrobe.',
+    description: 'Two door wardrobe.',
     category: 'Bedroom',
     kind: 'wardrobe',
     dimensions: { width: 1.0, depth: 0.6, height: 2.0 },
-    color: '#a07d56',
+    color: '#93704a',
   },
   {
     id: 'bookshelf',
@@ -34,52 +33,99 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Bedroom',
     kind: 'bookshelf',
     dimensions: { width: 0.9, depth: 0.3, height: 1.8 },
-    color: '#95724d',
+    color: '#86633f',
+  },
+  {
+    id: 'nightstand',
+    label: 'Nightstand',
+    description: 'Small bedside cabinet.',
+    category: 'Bedroom',
+    kind: 'nightstand',
+    dimensions: { width: 0.45, depth: 0.56, height: 0.58 },
+    color: '#8a6a48',
+  },
+
+  // Living
+  {
+    id: 'coffee-table',
+    label: 'Coffee Table',
+    description: 'Low wooden table.',
+    category: 'Living',
+    kind: 'coffeeTable',
+    dimensions: { width: 1.1, depth: 0.6, height: 0.42 },
+    color: '#8a6a48',
+  },
+  {
+    id: 'side-table',
+    label: 'Side Table',
+    description: 'Small round table.',
+    category: 'Living',
+    kind: 'sideTable',
+    dimensions: { width: 0.45, depth: 0.45, height: 0.55 },
+    color: '#8a6a48',
+  },
+  {
+    id: 'floor-lamp',
+    label: 'Floor Lamp',
+    description: 'Standing lamp.',
+    category: 'Living',
+    kind: 'floorLamp',
+    dimensions: { width: 0.45, depth: 0.45, height: 1.62 },
+    color: '#c9b78a',
+  },
+  {
+    id: 'plant',
+    label: 'Plant',
+    description: 'Small potted plant.',
+    category: 'Living',
+    kind: 'plant',
+    dimensions: { width: 0.3, depth: 0.32, height: 0.22 },
+    color: '#4a7c59',
   },
 
   // Studio
   {
     id: 'desk',
     label: 'Desk',
-    description: 'Studio desk with top and legs.',
+    description: 'Studio desk.',
     category: 'Studio',
     kind: 'desk',
     dimensions: { width: 1.4, depth: 0.7, height: 0.74 },
-    color: '#8a6b49',
+    color: '#7d5c3c',
   },
   {
     id: 'chair',
     label: 'Chair',
-    description: 'Studio chair.',
+    description: 'Listening position seat.',
     category: 'Studio',
     kind: 'chair',
-    dimensions: { width: 0.6, depth: 0.6, height: 1.1 },
+    dimensions: { width: 0.46, depth: 0.57, height: 0.84 },
     color: '#2f2f35',
   },
   {
     id: 'studio-monitor',
     label: 'Studio Monitor',
-    description: 'Near field monitor speaker with driver and tweeter.',
+    description: 'Near field monitor speaker.',
     category: 'Studio',
     kind: 'studioMonitor',
     dimensions: { width: 0.25, depth: 0.3, height: 0.4 },
-    color: '#1f1f24',
+    color: '#26262c',
   },
   {
     id: 'subwoofer',
     label: 'Subwoofer',
-    description: 'Low frequency enclosure with front driver.',
+    description: 'Low frequency speaker.',
     category: 'Studio',
     kind: 'subwoofer',
     dimensions: { width: 0.4, depth: 0.45, height: 0.45 },
-    color: '#17171b',
+    color: '#1d1d22',
   },
 
   // Acoustic treatment
   {
     id: 'acoustic-panel',
     label: 'Acoustic Panel',
-    description: 'Thin absorptive wall panel.',
+    description: 'Absorptive panel on a stand.',
     category: 'Acoustic Treatment',
     kind: 'acousticPanel',
     dimensions: { width: 0.6, depth: 0.08, height: 1.2 },
@@ -88,7 +134,7 @@ export const CATALOG: FurnitureDefinition[] = [
   {
     id: 'bass-trap',
     label: 'Bass Trap',
-    description: 'Corner low frequency absorber.',
+    description: 'Corner absorber.',
     category: 'Acoustic Treatment',
     kind: 'bassTrap',
     dimensions: { width: 0.4, depth: 0.4, height: 1.2 },
@@ -101,16 +147,7 @@ export const CATALOG: FurnitureDefinition[] = [
     category: 'Acoustic Treatment',
     kind: 'rug',
     dimensions: { width: 1.6, depth: 1.1, height: 0.02 },
-    color: '#8c5a4a',
-  },
-  {
-    id: 'plant',
-    label: 'Plant',
-    description: 'Potted floor plant.',
-    category: 'Acoustic Treatment',
-    kind: 'plant',
-    dimensions: { width: 0.5, depth: 0.5, height: 1.1 },
-    color: '#4a7c59',
+    color: '#8c4a3a',
   },
 ]
 

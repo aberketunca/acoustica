@@ -7,7 +7,7 @@
  */
 
 /** A catalog category used to group selectable objects in the left sidebar. */
-export type CatalogCategory = 'Bedroom' | 'Studio' | 'Acoustic Treatment'
+export type CatalogCategory = 'Bedroom' | 'Living' | 'Studio' | 'Acoustic Treatment'
 
 /**
  * The primitive geometry "kind" used to render a furniture instance.
@@ -26,6 +26,10 @@ export type FurnitureKind =
   | 'bassTrap'
   | 'rug'
   | 'plant'
+  | 'nightstand'
+  | 'floorLamp'
+  | 'coffeeTable'
+  | 'sideTable'
 
 /** Axis-aligned footprint/size of an object, in meters. */
 export interface Dimensions {

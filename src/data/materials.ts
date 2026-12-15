@@ -47,6 +47,10 @@ export const OBJECT_ABSORPTION: Record<FurnitureKind, AbsorptionBands> = {
   // Hard, mostly reflective items
   wardrobe: [0.1, 0.08, 0.06, 0.05, 0.05, 0.05],
   desk: [0.08, 0.07, 0.06, 0.05, 0.05, 0.05],
+  nightstand: [0.1, 0.08, 0.06, 0.05, 0.05, 0.05],
+  coffeeTable: [0.08, 0.07, 0.06, 0.05, 0.05, 0.05],
+  sideTable: [0.08, 0.07, 0.06, 0.05, 0.05, 0.05],
+  floorLamp: NEGLIGIBLE,
   studioMonitor: NEGLIGIBLE,
   subwoofer: NEGLIGIBLE,
 }

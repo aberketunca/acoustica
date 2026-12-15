@@ -1,281 +1,217 @@
+import { Suspense } from 'react'
 import type { FurnitureDefinition } from '../types'
+import { MODEL_URLS } from '../data/models'
+import { GltfFurniture } from './GltfFurniture'
+import { Ps1Material } from './Ps1Material'
 
 /**
- * Renders the simple block geometry for a furniture definition.
+ * Low poly furniture. Models listed in MODEL_URLS load from glTF, everything
+ * else is built here from a few boxes and low segment cylinders.
  *
- * All sub-meshes are authored in the object's LOCAL space with its base on
- * the XZ plane (y = 0) and centered on X/Z. The parent group applies world
- * position and rotation, so these renderers never need to know about the
- * room or placement.
+ * Geometry is authored in local space: base on y = 0, centered on X and Z, front
+ * facing +Z. The parent group applies position and rotation.
  */
 interface Props {
   def: FurnitureDefinition
 }
 
 export function FurnitureGeometry({ def }: Props) {
-  const { dimensions: d, color } = def
+  const url = MODEL_URLS[def.kind]
+  if (url) {
+    return (
+      <Suspense fallback={null}>
+        <GltfFurniture url={url} />
+      </Suspense>
+    )
+  }
+
+  const { width: w, depth: d, height: h } = def.dimensions
+  const c = def.color
   switch (def.kind) {
     case 'bed':
-      return <Bed w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Bed w={w} d={d} c={c} />
     case 'wardrobe':
-      return <Wardrobe w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Wardrobe w={w} d={d} h={h} c={c} />
     case 'desk':
-      return <Desk w={d.width} dp={d.depth} h={d.height} color={color} />
-    case 'chair':
-      return <Chair w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Desk w={w} d={d} h={h} c={c} />
     case 'bookshelf':
-      return <Bookshelf w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Bookshelf w={w} d={d} h={h} c={c} />
     case 'studioMonitor':
-      return <StudioMonitor w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Monitor w={w} d={d} h={h} c={c} />
     case 'subwoofer':
-      return <Subwoofer w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Subwoofer w={w} d={d} h={h} c={c} />
     case 'acousticPanel':
-      return <SimpleBox w={d.width} dp={d.depth} h={d.height} color={color} roughness={0.98} />
+      return <Panel w={w} d={d} h={h} c={c} />
     case 'bassTrap':
-      return <BassTrap w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <BassTrap w={w} d={d} h={h} c={c} />
     case 'rug':
-      return <SimpleBox w={d.width} dp={d.depth} h={d.height} color={color} roughness={1} />
-    case 'plant':
-      return <Plant w={d.width} dp={d.depth} h={d.height} color={color} />
+      return <Rug w={w} d={d} h={h} c={c} />
     default:
-      return exhaustive(def.kind)
+      return null
   }
 }
 
-function exhaustive(_k: never): null {
-  return null
-}
-
-/* ------------------------------------------------------------------ */
-/* Shared helpers                                                      */
-/* ------------------------------------------------------------------ */
-
-interface BoxProps {
-  w: number
-  dp: number
-  h: number
+interface PartProps {
+  size: [number, number, number]
+  pos: [number, number, number]
   color: string
-  roughness?: number
 }
 
-/** A single box sitting on the floor, centered on X/Z. */
-function SimpleBox({ w, dp, h, color, roughness = 0.8 }: BoxProps) {
+function Part({ size, pos, color }: PartProps) {
   return (
-    <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-      <boxGeometry args={[w, h, dp]} />
-      <meshStandardMaterial color={color} roughness={roughness} />
+    <mesh position={pos}>
+      <boxGeometry args={size} />
+      <Ps1Material color={color} />
     </mesh>
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Per-kind geometry                                                   */
-/* ------------------------------------------------------------------ */
-
-function Bed({ w, dp, h, color }: BoxProps) {
-  const frameH = h * 0.35
-  const mattressH = h * 0.4
-  const pillowH = h * 0.18
-  const pillowW = w * 0.38
-  const pillowD = dp * 0.16
-  return (
-    <group>
-      {/* Frame */}
-      <mesh position={[0, frameH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, frameH, dp]} />
-        <meshStandardMaterial color={color} roughness={0.8} />
-      </mesh>
-      {/* Duvet */}
-      <mesh position={[0, frameH + mattressH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w * 0.94, mattressH, dp * 0.96]} />
-        <meshStandardMaterial color="#7fb0d8" roughness={0.9} />
-      </mesh>
-      {/* Pillows at the head (-Z end) */}
-      {[-1, 1].map((side) => (
-        <mesh
-          key={side}
-          position={[side * (pillowW * 0.55), frameH + mattressH + pillowH / 2, -dp * 0.38]}
-          castShadow
-        >
-          <boxGeometry args={[pillowW, pillowH, pillowD]} />
-          <meshStandardMaterial color="#fbf4e8" roughness={0.95} />
-        </mesh>
-      ))}
-    </group>
-  )
+interface CylProps {
+  r: number
+  h: number
+  pos: [number, number, number]
+  color: string
+  seg?: number
+  front?: boolean
 }
 
-function Wardrobe({ w, dp, h, color }: BoxProps) {
+/** Low segment cylinder. `front` lays it on its side to face +Z (speaker cones). */
+function Cyl({ r, h, pos, color, seg = 8, front = false }: CylProps) {
   return (
-    <group>
-      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, h, dp]} />
-        <meshStandardMaterial color={color} roughness={0.75} />
-      </mesh>
-      {/* Door seam + handles on the front (+Z face) */}
-      <mesh position={[0, h / 2, dp / 2 + 0.002]}>
-        <boxGeometry args={[0.012, h * 0.96, 0.01]} />
-        <meshStandardMaterial color="#2a241e" roughness={0.6} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * w * 0.12, h * 0.5, dp / 2 + 0.01]}>
-          <boxGeometry args={[0.03, 0.18, 0.03]} />
-          <meshStandardMaterial color="#c8c8cc" metalness={0.5} roughness={0.4} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
-function Desk({ w, dp, h, color }: BoxProps) {
-  const topH = 0.04
-  const legT = 0.06
-  const legH = h - topH
-  const lx = w / 2 - legT / 2 - 0.02
-  const lz = dp / 2 - legT / 2 - 0.02
-  return (
-    <group>
-      {/* Top */}
-      <mesh position={[0, h - topH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, topH, dp]} />
-        <meshStandardMaterial color={color} roughness={0.5} metalness={0.1} />
-      </mesh>
-      {/* Legs */}
-      {[
-        [-lx, -lz],
-        [lx, -lz],
-        [-lx, lz],
-        [lx, lz],
-      ].map(([x, z], i) => (
-        <mesh key={i} position={[x, legH / 2, z]} castShadow>
-          <boxGeometry args={[legT, legH, legT]} />
-          <meshStandardMaterial color="#6b5440" roughness={0.6} metalness={0.1} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
-function Chair({ w, dp, h, color }: BoxProps) {
-  const seatH = h * 0.45
-  const seatT = 0.06
-  const backH = h - seatH
-  return (
-    <group>
-      {/* Seat */}
-      <mesh position={[0, seatH, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, seatT, dp]} />
-        <meshStandardMaterial color={color} roughness={0.7} />
-      </mesh>
-      {/* Backrest (−Z) */}
-      <mesh position={[0, seatH + backH / 2, -dp / 2 + 0.05]} castShadow>
-        <boxGeometry args={[w, backH, 0.08]} />
-        <meshStandardMaterial color={color} roughness={0.7} />
-      </mesh>
-      {/* Center post + base */}
-      <mesh position={[0, seatH / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.04, 0.04, seatH, 12]} />
-        <meshStandardMaterial color="#4a4a52" metalness={0.4} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.03, 0]} castShadow>
-        <cylinderGeometry args={[w * 0.45, w * 0.45, 0.04, 16]} />
-        <meshStandardMaterial color="#4a4a52" metalness={0.4} roughness={0.5} />
-      </mesh>
-    </group>
-  )
-}
-
-function Bookshelf({ w, dp, h, color }: BoxProps) {
-  const shelves = 4
-  const panelT = 0.03
-  return (
-    <group>
-      {/* Carcass */}
-      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, h, dp]} />
-        <meshStandardMaterial color={color} roughness={0.85} />
-      </mesh>
-      {/* Front opening (darker inset) */}
-      <mesh position={[0, h / 2, dp / 2 - 0.01]}>
-        <boxGeometry args={[w * 0.9, h * 0.94, 0.02]} />
-        <meshStandardMaterial color="#201a14" roughness={0.95} />
-      </mesh>
-      {/* Shelf lines */}
-      {Array.from({ length: shelves - 1 }).map((_, i) => {
-        const y = (h / shelves) * (i + 1)
-        return (
-          <mesh key={i} position={[0, y, dp / 2 - 0.005]}>
-            <boxGeometry args={[w * 0.9, panelT, 0.03]} />
-            <meshStandardMaterial color={color} roughness={0.8} />
-          </mesh>
-        )
-      })}
-    </group>
-  )
-}
-
-function StudioMonitor({ w, dp, h, color }: BoxProps) {
-  return (
-    <group>
-      {/* Enclosure */}
-      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, h, dp]} />
-        <meshStandardMaterial color={color} roughness={0.5} />
-      </mesh>
-      {/* Woofer (front = +Z) */}
-      <mesh position={[0, h * 0.38, dp / 2 + 0.005]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[w * 0.32, w * 0.32, 0.03, 20]} />
-        <meshStandardMaterial color="#0b0b0d" roughness={0.4} />
-      </mesh>
-      {/* Tweeter */}
-      <mesh position={[0, h * 0.75, dp / 2 + 0.005]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[w * 0.14, w * 0.14, 0.03, 16]} />
-        <meshStandardMaterial color="#d8d2c4" metalness={0.3} roughness={0.5} />
-      </mesh>
-    </group>
-  )
-}
-
-function Subwoofer({ w, dp, h, color }: BoxProps) {
-  return (
-    <group>
-      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, h, dp]} />
-        <meshStandardMaterial color={color} roughness={0.5} />
-      </mesh>
-      {/* Large front driver (+Z) */}
-      <mesh position={[0, h / 2, dp / 2 + 0.005]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[w * 0.38, w * 0.38, 0.03, 24]} />
-        <meshStandardMaterial color="#0a0a0c" roughness={0.45} />
-      </mesh>
-    </group>
-  )
-}
-
-function BassTrap({ w, dp, h, color }: BoxProps) {
-  // Triangular prism standing vertically (fits a room corner).
-  return (
-    <mesh position={[0, h / 2, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow receiveShadow>
-      <cylinderGeometry args={[Math.max(w, dp) * 0.7, Math.max(w, dp) * 0.7, h, 3]} />
-      <meshStandardMaterial color={color} roughness={0.98} />
+    <mesh position={pos} rotation={front ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
+      <cylinderGeometry args={[r, r, h, seg]} />
+      <Ps1Material color={color} />
     </mesh>
   )
 }
 
-function Plant({ w, h, color }: BoxProps) {
-  const potH = h * 0.28
+interface DimProps {
+  w: number
+  d: number
+  h?: number
+  c: string
+}
+
+function Bed({ w, d, c }: DimProps) {
   return (
     <group>
-      {/* Pot */}
-      <mesh position={[0, potH / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[w * 0.32, w * 0.24, potH, 16]} />
-        <meshStandardMaterial color="#8a6a4a" roughness={0.9} />
+      <Part size={[w, 0.28, d]} pos={[0, 0.14, 0]} color={c} />
+      <Part size={[w * 0.94, 0.16, d * 0.96]} pos={[0, 0.36, 0]} color="#d9d2c0" />
+      <Part size={[w * 0.96, 0.07, d * 0.6]} pos={[0, 0.475, d * 0.17]} color="#4f7fb0" />
+      <Part size={[w * 0.36, 0.08, 0.3]} pos={[-w * 0.22, 0.48, -d / 2 + 0.3]} color="#f1ecdd" />
+      <Part size={[w * 0.36, 0.08, 0.3]} pos={[w * 0.22, 0.48, -d / 2 + 0.3]} color="#f1ecdd" />
+      <Part size={[w, 0.58, 0.08]} pos={[0, 0.29, -d / 2 + 0.04]} color={c} />
+    </group>
+  )
+}
+
+function Wardrobe({ w, d, h, c }: DimProps & { h: number }) {
+  return (
+    <group>
+      <Part size={[w, h - 0.14, d]} pos={[0, h / 2, 0]} color={c} />
+      <Part size={[w + 0.04, 0.08, d + 0.04]} pos={[0, 0.04, 0]} color="#5f4529" />
+      <Part size={[w + 0.04, 0.06, d + 0.04]} pos={[0, h - 0.03, 0]} color="#a07d56" />
+      <Part size={[0.02, h * 0.86, 0.02]} pos={[0, h / 2, d / 2 + 0.005]} color="#3a2a18" />
+      <Part size={[0.04, 0.12, 0.04]} pos={[-0.07, h * 0.5, d / 2 + 0.03]} color="#d8c58a" />
+      <Part size={[0.04, 0.12, 0.04]} pos={[0.07, h * 0.5, d / 2 + 0.03]} color="#d8c58a" />
+    </group>
+  )
+}
+
+function Desk({ w, d, h, c }: DimProps & { h: number }) {
+  return (
+    <group>
+      <Part size={[w, 0.04, d]} pos={[0, h - 0.02, 0]} color={c} />
+      <Part size={[0.04, h - 0.04, d * 0.9]} pos={[-(w / 2 - 0.04), (h - 0.04) / 2, 0]} color="#5f4529" />
+      <Part size={[0.04, h - 0.04, d * 0.9]} pos={[w / 2 - 0.04, (h - 0.04) / 2, 0]} color="#5f4529" />
+      <Part size={[w - 0.12, 0.3, 0.02]} pos={[0, h - 0.2, -d / 2 + 0.06]} color="#5f4529" />
+      <Part size={[w - 0.14, 0.03, d * 0.7]} pos={[0, 0.28, 0]} color="#6e5030" />
+    </group>
+  )
+}
+
+const BOOK_COLORS = ['#a33a3a', '#3a6ea5', '#d9b04a', '#4a8a5a', '#7a4a8a']
+
+function Bookshelf({ w, d, h, c }: DimProps & { h: number }) {
+  const shelves = [0.03, 0.46, 0.89, 1.32, h - 0.03]
+  return (
+    <group>
+      <Part size={[0.03, h, d]} pos={[-(w / 2 - 0.015), h / 2, 0]} color={c} />
+      <Part size={[0.03, h, d]} pos={[w / 2 - 0.015, h / 2, 0]} color={c} />
+      <Part size={[w, h, 0.02]} pos={[0, h / 2, -d / 2 + 0.01]} color="#5f4529" />
+      {shelves.map((y) => (
+        <Part key={y} size={[w, 0.03, d]} pos={[0, y, 0]} color={c} />
+      ))}
+      {[0, 1, 2].map((row) =>
+        BOOK_COLORS.map((color, i) => (
+          <Part
+            key={`${row}-${i}`}
+            size={[0.05, 0.22 + ((i * 3 + row) % 3) * 0.04, 0.2]}
+            pos={[-w / 2 + 0.1 + i * 0.07 + (row % 2) * 0.12, shelves[row]! + 0.13, 0]}
+            color={color}
+          />
+        )),
+      )}
+    </group>
+  )
+}
+
+function Monitor({ w, d, h, c }: DimProps & { h: number }) {
+  return (
+    <group>
+      <Part size={[w, h, d]} pos={[0, h / 2, 0]} color={c} />
+      <Cyl r={w * 0.32} h={0.03} pos={[0, h * 0.36, d / 2 + 0.01]} color="#0e0e12" seg={8} front />
+      <Cyl r={w * 0.12} h={0.035} pos={[0, h * 0.36, d / 2 + 0.015]} color="#3a3a42" seg={6} front />
+      <Cyl r={w * 0.11} h={0.03} pos={[0, h * 0.78, d / 2 + 0.01]} color="#c9c1ae" seg={6} front />
+      <Part size={[0.07, 0.03, 0.02]} pos={[0, h * 0.1, d / 2 + 0.005]} color="#050507" />
+    </group>
+  )
+}
+
+function Subwoofer({ w, d, h, c }: DimProps & { h: number }) {
+  return (
+    <group>
+      <Part size={[w, h, d]} pos={[0, h / 2, 0]} color={c} />
+      <Cyl r={w * 0.4} h={0.03} pos={[0, h / 2, d / 2 + 0.01]} color="#0b0b0e" seg={10} front />
+      <Cyl r={w * 0.14} h={0.04} pos={[0, h / 2, d / 2 + 0.015]} color="#34343c" seg={6} front />
+    </group>
+  )
+}
+
+function Panel({ w, d, h, c }: DimProps & { h: number }) {
+  return (
+    <group>
+      <Part size={[w * 0.7, 0.04, 0.22]} pos={[0, 0.02, 0]} color="#1d1d22" />
+      <Part size={[w, h - 0.04, d]} pos={[0, 0.04 + (h - 0.04) / 2, 0]} color={c} />
+      {[0.25, 0.5, 0.75].map((f) => (
+        <Part key={f} size={[w * 0.9, 0.03, d + 0.01]} pos={[0, h * f, 0]} color="#7595a8" />
+      ))}
+    </group>
+  )
+}
+
+function BassTrap({ w, d, h, c }: DimProps & { h: number }) {
+  const r = Math.max(w, d) * 0.55
+  return (
+    <group>
+      <mesh position={[0, h / 2, 0]}>
+        <cylinderGeometry args={[r, r, h, 3]} />
+        <Ps1Material color={c} />
       </mesh>
-      {/* Foliage */}
-      <mesh position={[0, potH + (h - potH) * 0.5, 0]} castShadow>
-        <sphereGeometry args={[w * 0.45, 16, 12]} />
-        <meshStandardMaterial color={color} roughness={0.95} />
+      <mesh position={[0, h + 0.01, 0]}>
+        <cylinderGeometry args={[r, r, 0.02, 3]} />
+        <Ps1Material color="#8ea2b6" />
       </mesh>
+    </group>
+  )
+}
+
+function Rug({ w, d, h, c }: DimProps & { h: number }) {
+  return (
+    <group>
+      <Part size={[w, h, d]} pos={[0, h / 2, 0]} color={c} />
+      <Part size={[w * 0.82, h + 0.004, d * 0.7]} pos={[0, h / 2, 0]} color="#b5724f" />
+      <Part size={[w * 0.5, h + 0.008, d * 0.4]} pos={[0, h / 2, 0]} color="#d9b25a" />
     </group>
   )
 }

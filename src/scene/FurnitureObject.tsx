@@ -12,7 +12,7 @@ interface Props {
   onStartDrag: (id: string, event: ThreeEvent<PointerEvent>) => void
 }
 
-const SELECT = '#48c3ff'
+const SELECT = '#ffd34d'
 
 /**
  * A placed furniture instance: positions/rotates the geometry and renders a
@@ -36,9 +36,17 @@ export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }
     >
       <FurnitureGeometry def={def} />
 
+      {/* Blob shadow on the surface under the object */}
+      {height > 0.05 && (
+        <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[width * 1.08, depth * 1.08]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.28} depthWrite={false} />
+        </mesh>
+      )}
+
       {/* Build mode style selection tile on the surface under the object */}
       {selected && (
-        <mesh position={[0, -object.baseY + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[width + 0.12, depth + 0.12]} />
           <meshBasicMaterial color={SELECT} transparent opacity={0.3} depthWrite={false} />
         </mesh>
