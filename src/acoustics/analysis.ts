@@ -34,6 +34,10 @@ export interface NoteMarker {
   wall?: WallId
   /** True when the spot is already treated. */
   ok: boolean
+  /** Note this marker belongs to, so hovering can link the two. */
+  noteId?: string
+  /** What to say when the pointer is over the marker. */
+  label?: string
 }
 
 export interface Note {
@@ -317,7 +321,15 @@ function reflectionNotes(
           y >= pn.obj.baseY - 0.2 &&
           y <= pn.obj.baseY + dimensionsOf(pn.obj, pn.def).height + 0.2,
       )
-      const marker: NoteMarker = { x: p.x, y, z: p.z, kind: 'ring', wall, ok: covered }
+      const marker: NoteMarker = {
+        x: p.x,
+        y,
+        z: p.z,
+        kind: 'ring',
+        wall,
+        ok: covered,
+        ...(covered ? { label: `${WALL_NAMES[wall]} first reflection point is treated.` } : {}),
+      }
       if (covered) okMarkers.push(marker)
       else missing.set(wall, [...(missing.get(wall) ?? []), marker])
     }
@@ -381,6 +393,11 @@ export function analyze(
     modes,
     modalLimitHz: schroederHz(midRt60 || 1, rt60.volumeM3 || 1),
     notes,
-    markers: [...notes.flatMap((n) => n.markers), ...okMarkers],
+    markers: [
+      ...notes.flatMap((n) =>
+        n.markers.map((m) => ({ ...m, noteId: n.id, label: `${n.area}. ${n.text}` })),
+      ),
+      ...okMarkers,
+    ],
   }
 }

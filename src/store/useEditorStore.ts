@@ -13,11 +13,14 @@ import {
   clamp,
   clampToRoom,
   dimensionsOf,
+  FLAT_HEIGHT,
+  footprintHalfExtents,
   footprintsOverlap,
   isRotatedQuarter,
   makeFootprint,
   resolveSupportHeight,
   rotateQuarter,
+  snapToRoom,
   type SupportCandidate,
 } from '../utils/geometry'
 import { clampWindowSize, resolveOffset, WINDOW_WALLS } from '../utils/windows'
@@ -75,6 +78,8 @@ function computeBaseY(
   allObjects: PlacedObject[],
   movingId: string,
 ): number {
+  // Floor coverings always lie on the floor, even with furniture on top of them.
+  if (dimensionsOf(target, def).height < FLAT_HEIGHT) return 0
   const candidates: SupportCandidate[] = []
   for (const o of allObjects) {
     const d = getDefinition(o.definitionId)
@@ -84,6 +89,80 @@ function computeBaseY(
   const excluded = collectStackedIds(movingId, candidates)
   const moverFootprint = makeFootprint(target.position, dimensionsOf(target, def), target.rotationY)
   return resolveSupportHeight(moverFootprint, candidates, excluded)
+}
+
+/**
+ * Put an object at a wanted spot: kept inside the room, snapped flush to walls
+ * and to the grid when snapping is on (only for things on the floor, so items
+ * on a desk stay where you put them), and resting on whatever is below it.
+ */
+function placeAt(
+  obj: PlacedObject,
+  def: FurnitureDefinition,
+  wanted: { x: number; z: number },
+  state: { room: RoomDimensions; objects: PlacedObject[]; snap: boolean },
+  snap: boolean = state.snap,
+): PlacedObject {
+  const dims = dimensionsOf(obj, def)
+  const clamped = clampToRoom(wanted, dims, obj.rotationY, state.room)
+  let placed: PlacedObject = { ...obj, position: clamped }
+  placed.baseY = computeBaseY(placed, def, state.objects, obj.id)
+  if (snap && placed.baseY === 0) {
+    const snapped = clampToRoom(snapToRoom(clamped, dims, obj.rotationY, state.room), dims, obj.rotationY, state.room)
+    placed = { ...placed, position: snapped }
+    placed.baseY = computeBaseY(placed, def, state.objects, obj.id)
+  }
+  return placed
+}
+
+/** An object whose edge is within this distance of a wall counts as against it. */
+const FLUSH = 0.02
+
+/**
+ * When the room changes size, objects against a wall move with that wall, and
+ * anything resting on them comes along. The rest stay put and are only pushed
+ * if a closing wall reaches them.
+ */
+function carryWithWalls(
+  objects: PlacedObject[],
+  previous: RoomDimensions,
+  room: RoomDimensions,
+): PlacedObject[] {
+  const deltas = new Map<string, { x: number; z: number }>()
+  const moved = new Map<string, PlacedObject>()
+  for (const obj of [...objects].sort((a, b) => a.baseY - b.baseY)) {
+    const def = getDefinition(obj.definitionId)
+    if (!def) continue
+    const dims = dimensionsOf(obj, def)
+    let dx = 0
+    let dz = 0
+    if (obj.baseY < 0.001) {
+      const { halfX, halfZ } = footprintHalfExtents(dims, obj.rotationY)
+      const { x, z } = obj.position
+      if (x - halfX + previous.length / 2 <= FLUSH) dx = -room.length / 2 + halfX - x
+      else if (previous.length / 2 - (x + halfX) <= FLUSH) dx = room.length / 2 - halfX - x
+      if (z - halfZ + previous.width / 2 <= FLUSH) dz = -room.width / 2 + halfZ - z
+      else if (previous.width / 2 - (z + halfZ) <= FLUSH) dz = room.width / 2 - halfZ - z
+    } else {
+      const footprint = makeFootprint(obj.position, dims, obj.rotationY)
+      const support = objects.find((s) => {
+        const sDef = getDefinition(s.definitionId)
+        if (!sDef || s.id === obj.id) return false
+        const c = toCandidate(s, sDef)
+        return (
+          Math.abs(c.baseY + c.height - obj.baseY) < 0.001 && footprintsOverlap(footprint, c.footprint)
+        )
+      })
+      const carried = support ? deltas.get(support.id) : undefined
+      if (carried) {
+        dx = carried.x
+        dz = carried.z
+      }
+    }
+    deltas.set(obj.id, { x: dx, z: dz })
+    moved.set(obj.id, { ...obj, position: { x: obj.position.x + dx, z: obj.position.z + dz } })
+  }
+  return objects.map((o) => moved.get(o.id) ?? o)
 }
 
 /** Keep every object inside the room and re-settle what rests on what. */
@@ -183,6 +262,9 @@ function pushEditHistory(
 export interface EditorState {
   // Room
   room: RoomDimensions
+  /** Snap objects to walls and the grid while placing and moving. */
+  snap: boolean
+  setSnap: (on: boolean) => void
   setRoomDimensions: (next: Partial<RoomDimensions>) => void
 
   // Persistence
@@ -235,6 +317,8 @@ export interface EditorState {
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   room: { ...DEFAULT_ROOM },
+  snap: true,
+  setSnap: (snap) => set({ snap }),
 
   setRoomDimensions: (next) =>
     set((state) => {
@@ -245,7 +329,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
       return {
         room,
-        objects: settleObjects(state.objects, room),
+        objects: settleObjects(carryWithWalls(state.objects, state.room, room), room),
         windows: settleWindows(state.windows, room),
         ...pushEditHistory(state, 'room'),
       }
@@ -364,17 +448,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const source = state.objects.find((o) => o.id === state.selectedId)
       const def = source ? getDefinition(source.definitionId) : undefined
       if (!source || !def) return state
-      const copy: PlacedObject = {
-        ...source,
-        id: nextInstanceId(def.id),
-        position: clampToRoom(
-          { x: source.position.x + 0.3, z: source.position.z + 0.3 },
-          dimensionsOf(source, def),
-          source.rotationY,
-          state.room,
-        ),
-      }
-      copy.baseY = computeBaseY(copy, def, state.objects, copy.id)
+      const copy = placeAt(
+        { ...source, id: nextInstanceId(def.id) },
+        def,
+        { x: source.position.x + 0.3, z: source.position.z + 0.3 },
+        state,
+      )
       return { objects: [...state.objects, copy], selectedId: copy.id, ...pushHistory(state) }
     }),
 
@@ -417,16 +496,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const def = getDefinition(placingDefinitionId)
     if (!def) return
 
-    const dims = placingSize ?? def.dimensions
-    const obj: PlacedObject = {
+    const draft: PlacedObject = {
       id: nextInstanceId(def.id),
       definitionId: def.id,
-      position: clampToRoom(position, dims, 0, room),
+      position,
       baseY: 0,
       rotationY: 0,
       ...(placingSize ? { size: placingSize } : {}),
     }
-    obj.baseY = computeBaseY(obj, def, get().objects, obj.id)
+    const obj = placeAt(draft, def, position, { room, objects: get().objects, snap: get().snap })
     // Placement stays armed so users can drop several of the same item.
     set((state) => ({
       objects: [...state.objects, obj],
@@ -447,12 +525,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (obj.id !== movingId) return obj
         const def = getDefinition(obj.definitionId)
         if (!def) return obj
-        const moved: PlacedObject = {
-          ...obj,
-          position: clampToRoom(position, dimensionsOf(obj, def), obj.rotationY, state.room),
-        }
-        moved.baseY = computeBaseY(moved, def, state.objects, movingId)
-        return moved
+        return placeAt(obj, def, position, state)
       })
       if (state.dragSnapshot) {
         return {
@@ -476,14 +549,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (!def) return obj
         const rotationY = rotateQuarter(obj.rotationY, direction)
         const size = obj.size && def.resize ? clampSize(def, obj.size, state.room, rotationY) : obj.size
-        const rotated: PlacedObject = {
-          ...obj,
-          rotationY,
-          ...(size ? { size } : {}),
-        }
-        rotated.position = clampToRoom(obj.position, dimensionsOf(rotated, def), rotationY, state.room)
-        rotated.baseY = computeBaseY(rotated, def, state.objects, movingId)
-        return rotated
+        return placeAt({ ...obj, rotationY, ...(size ? { size } : {}) }, def, obj.position, state)
       })
       return { objects, ...pushHistory(state) }
     }),
@@ -494,12 +560,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const def = obj ? getDefinition(obj.definitionId) : undefined
       if (!obj || !def?.resize) return state
       const size = clampSize(def, { ...dimensionsOf(obj, def), ...patch }, state.room, obj.rotationY)
-      const resized: PlacedObject = {
-        ...obj,
-        size,
-        position: clampToRoom(obj.position, size, obj.rotationY, state.room),
-      }
-      resized.baseY = computeBaseY(resized, def, state.objects, obj.id)
+      const resized = placeAt({ ...obj, size }, def, obj.position, state, false)
       return {
         objects: state.objects.map((o) => (o.id === obj.id ? resized : o)),
         ...pushEditHistory(state, `size:${obj.id}`),

@@ -29,7 +29,13 @@ npm run build
 - Esc cancels placement or clears the selection.
 - Camera: drag to orbit, scroll to zoom, right drag to pan.
 - Save, Load, Clear: stored in local storage.
-- Items stack, so monitors can sit on a desk.
+- Items stack, so monitors can sit on a desk. Rugs always lie on the floor.
+- Size: rug, desk, wardrobe, bookshelf and acoustic panel can be resized in the right
+  panel, either before placing (with the item armed) or after selecting it. Sizes stay
+  within the room.
+- Windows: pick Window under Room in the catalog, then click a wall. Drag a window along
+  its wall, or set width, height, sill and position in the right panel. Windows count as
+  glass in the reverb estimate.
 
 ## Acoustic estimates
 

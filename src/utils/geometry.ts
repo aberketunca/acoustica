@@ -9,7 +9,7 @@ export function dimensionsOf(obj: PlacedObject, def: FurnitureDefinition): Dimen
 }
 
 /** Objects thinner than this (rugs) are floor coverings and never support others. */
-const FLAT_HEIGHT = 0.05
+export const FLAT_HEIGHT = 0.05
 
 /** Clamp a value into [min, max]. */
 export function clamp(value: number, min: number, max: number): number {
@@ -142,4 +142,35 @@ export function resolveSupportHeight(
     if (top > best) best = top
   }
   return best
+}
+
+/** Grid step in meters that snapping aligns object edges to. */
+export const SNAP_STEP = 0.25
+/** How close an edge must be to a wall before it snaps flush against it. */
+export const SNAP_WALL_REACH = 0.2
+
+function snapAxis(center: number, half: number, roomHalf: number): number {
+  const lowGap = center - half + roomHalf
+  const highGap = roomHalf - (center + half)
+  if (lowGap <= SNAP_WALL_REACH) return -roomHalf + half
+  if (highGap <= SNAP_WALL_REACH) return roomHalf - half
+  return -roomHalf + Math.round(lowGap / SNAP_STEP) * SNAP_STEP + half
+}
+
+/**
+ * Snap an object to the room: flush against a wall when its edge is close to
+ * one (so two walls make a corner), otherwise with its edges on the grid that
+ * starts at the room's back left corner.
+ */
+export function snapToRoom(
+  position: { x: number; z: number },
+  dims: Dimensions,
+  rotationY: number,
+  room: RoomDimensions,
+): { x: number; z: number } {
+  const { halfX, halfZ } = footprintHalfExtents(dims, rotationY)
+  return {
+    x: snapAxis(position.x, halfX, room.length / 2),
+    z: snapAxis(position.z, halfZ, room.width / 2),
+  }
 }

@@ -5,6 +5,7 @@ import {
   dimensionsOf,
   makeFootprint,
   resolveSupportHeight,
+  snapToRoom,
   type SupportCandidate,
 } from '../utils/geometry'
 import { getDefinition } from '../data/catalog'
@@ -16,6 +17,7 @@ interface Props {
   position: { x: number; z: number }
   room: RoomDimensions
   objects: PlacedObject[]
+  snap: boolean
 }
 
 const EMPTY_EXCLUDE = new Set<string>()
@@ -23,35 +25,35 @@ const VALID = '#66d17a'
 const BLOCKED = '#e8604c'
 
 /**
- * A translucent preview of the object currently being placed, clamped to the
- * room and lifted onto whatever it overlaps. A floor tile under it glows green
- * when the cursor is inside a valid spot and red when the pointer is pushed
- * against a wall, the way a build mode placement tile does.
+ * Preview of the item being placed. It shows where the item will land: inside
+ * the room, snapped when snapping is on, and lifted onto whatever it overlaps.
+ * The floor tile is red only when the pointer is pushed against a wall.
  */
-export function PlacementGhost({ dims, position, room, objects }: Props) {
-  const clamped = clampToRoom(position, dims, 0, room)
+export function PlacementGhost({ dims, position, room, objects, snap }: Props) {
   const { width, depth, height } = dims
 
-  // If clamping had to move the point, the cursor is over an invalid spot
-  // (against a wall), so show the blocked color.
-  const blocked =
-    Math.abs(clamped.x - position.x) > 0.001 || Math.abs(clamped.z - position.z) > 0.001
-  const tint = blocked ? BLOCKED : VALID
-
-  // Mirror the store's support resolution so the preview matches placement.
   const candidates: SupportCandidate[] = []
   for (const o of objects) {
     const d = getDefinition(o.definitionId)
     if (!d) continue
+    const od = dimensionsOf(o, d)
     candidates.push({
       id: o.id,
-      footprint: makeFootprint(o.position, dimensionsOf(o, d), o.rotationY),
+      footprint: makeFootprint(o.position, od, o.rotationY),
       baseY: o.baseY,
-      height: dimensionsOf(o, d).height,
+      height: od.height,
     })
   }
-  const footprint = makeFootprint(clamped, dims, 0)
-  const baseY = resolveSupportHeight(footprint, candidates, EMPTY_EXCLUDE)
+  const supportAt = (p: { x: number; z: number }) =>
+    resolveSupportHeight(makeFootprint(p, dims, 0), candidates, EMPTY_EXCLUDE)
+
+  const inside = clampToRoom(position, dims, 0, room)
+  const blocked = Math.abs(inside.x - position.x) > 0.001 || Math.abs(inside.z - position.z) > 0.001
+  const onFloor = supportAt(inside) === 0
+  const spot =
+    snap && onFloor ? clampToRoom(snapToRoom(inside, dims, 0, room), dims, 0, room) : inside
+  const baseY = supportAt(spot)
+  const tint = blocked ? BLOCKED : VALID
 
   const tileEdges = useMemo(
     () => new THREE.EdgesGeometry(new THREE.PlaneGeometry(width, depth)),
@@ -59,18 +61,21 @@ export function PlacementGhost({ dims, position, room, objects }: Props) {
   )
 
   return (
-    <group position={[clamped.x, 0, clamped.z]}>
-      <mesh position={[0, baseY + height / 2, 0]}>
+    <group position={[spot.x, 0, spot.z]}>
+      <mesh position={[0, baseY + height / 2, 0]} raycast={() => undefined}>
         <boxGeometry args={[width, height, depth]} />
         <meshStandardMaterial color={tint} transparent opacity={0.4} />
       </mesh>
-      {/* Glowing placement tile on the floor */}
-      <mesh position={[0, 0.014, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.056, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => undefined}>
         <planeGeometry args={[width, depth]} />
-        <meshBasicMaterial color={tint} transparent opacity={0.4} />
+        <meshBasicMaterial color={tint} transparent opacity={0.4} depthWrite={false} />
       </mesh>
-      {/* Tile outline */}
-      <lineSegments position={[0, 0.016, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={tileEdges}>
+      <lineSegments
+        position={[0, 0.058, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        geometry={tileEdges}
+        raycast={() => undefined}
+      >
         <lineBasicMaterial color={tint} />
       </lineSegments>
     </group>

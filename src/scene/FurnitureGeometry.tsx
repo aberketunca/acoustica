@@ -214,8 +214,8 @@ function Rug({ w, d, h, c }: DimProps & { h: number }) {
   return (
     <group>
       <Part size={[w, h, d]} pos={[0, h / 2, 0]} color={c} />
-      <Part size={[w * 0.82, h + 0.004, d * 0.7]} pos={[0, h / 2, 0]} color="#b5724f" />
-      <Part size={[w * 0.5, h + 0.008, d * 0.4]} pos={[0, h / 2, 0]} color="#d9b25a" />
+      <Part size={[w * 0.82, h + 0.012, d * 0.7]} pos={[0, (h + 0.012) / 2, 0]} color="#b5724f" />
+      <Part size={[w * 0.5, h + 0.024, d * 0.4]} pos={[0, (h + 0.024) / 2, 0]} color="#d9b25a" />
     </group>
   )
 }

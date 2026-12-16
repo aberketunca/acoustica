@@ -61,6 +61,6 @@ These guidelines are persistent. Follow them in this session and every future on
 ## Current furniture set
 
 Room shell (floor and walls), bed, wardrobe, bookshelf, desk, chair, studio monitors,
-subwoofer, acoustic panel, bass trap, rug, plus nightstand, coffee table, side table,
-floor lamp, and plant. Keep models low poly and recognizable. Prioritize reliable
+subwoofer, acoustic panel, bass trap, rug, single and double bed, plus nightstand, coffee
+table, side table, floor lamp, and plant. Walls can hold windows. Keep models low poly and recognizable. Prioritize reliable
 interaction over visual detail.
