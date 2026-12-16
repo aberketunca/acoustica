@@ -39,6 +39,9 @@ npm run build
 - Hover a marker in the room to see its issue next to the pointer and light up its line
   in Notes. Hover a note to light up its markers.
 - Items stack, so monitors can sit on a desk. Rugs always lie on the floor.
+- Acoustic panels are wall mounted. Click near a wall and the panel hangs on the nearest
+  one, facing the room. Drag it along the wall, or past a corner to the next wall. The
+  mount height is set in the right panel. Panels follow their wall when the room resizes.
 - Size: rug, desk, wardrobe, bookshelf and acoustic panel can be resized in the right
   panel, either before placing (with the item armed) or after selecting it. Sizes stay
   within the room.
