@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import type { FurnitureDefinition } from '../types'
+import type { Dimensions, FurnitureDefinition } from '../types'
 import { MODEL_URLS } from '../data/models'
 import { GltfFurniture } from './GltfFurniture'
 import { Ps1Material } from './Ps1Material'
@@ -13,9 +13,11 @@ import { Ps1Material } from './Ps1Material'
  */
 interface Props {
   def: FurnitureDefinition
+  /** Size to draw, which may differ from the catalog size. */
+  dimensions: Dimensions
 }
 
-export function FurnitureGeometry({ def }: Props) {
+export function FurnitureGeometry({ def, dimensions }: Props) {
   const url = MODEL_URLS[def.kind]
   if (url) {
     return (
@@ -25,7 +27,7 @@ export function FurnitureGeometry({ def }: Props) {
     )
   }
 
-  const { width: w, depth: d, height: h } = def.dimensions
+  const { width: w, depth: d, height: h } = dimensions
   const c = def.color
   switch (def.kind) {
     case 'bed':
@@ -133,7 +135,9 @@ function Desk({ w, d, h, c }: DimProps & { h: number }) {
 const BOOK_COLORS = ['#a33a3a', '#3a6ea5', '#d9b04a', '#4a8a5a', '#7a4a8a']
 
 function Bookshelf({ w, d, h, c }: DimProps & { h: number }) {
-  const shelves = [0.03, 0.46, 0.89, 1.32, h - 0.03]
+  const compartments = Math.max(2, Math.round(h / 0.44))
+  const shelves = Array.from({ length: compartments + 1 }, (_, i) => 0.03 + (i * (h - 0.06)) / compartments)
+  const bookCount = Math.max(2, Math.min(8, Math.floor((w - 0.12) / 0.07)))
   return (
     <group>
       <Part size={[0.03, h, d]} pos={[-(w / 2 - 0.015), h / 2, 0]} color={c} />
@@ -142,13 +146,13 @@ function Bookshelf({ w, d, h, c }: DimProps & { h: number }) {
       {shelves.map((y) => (
         <Part key={y} size={[w, 0.03, d]} pos={[0, y, 0]} color={c} />
       ))}
-      {[0, 1, 2].map((row) =>
-        BOOK_COLORS.map((color, i) => (
+      {shelves.slice(0, -1).map((y, row) =>
+        Array.from({ length: bookCount }, (_, i) => (
           <Part
             key={`${row}-${i}`}
-            size={[0.05, 0.22 + ((i * 3 + row) % 3) * 0.04, 0.2]}
-            pos={[-w / 2 + 0.1 + i * 0.07 + (row % 2) * 0.12, shelves[row]! + 0.13, 0]}
-            color={color}
+            size={[0.05, 0.2 + ((i * 3 + row) % 3) * 0.04, 0.2]}
+            pos={[-w / 2 + 0.1 + i * 0.07 + (row % 2) * 0.05, y + 0.125, 0]}
+            color={BOOK_COLORS[(i + row) % BOOK_COLORS.length] ?? '#a33a3a'}
           />
         )),
       )}

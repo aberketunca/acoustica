@@ -1,0 +1,39 @@
+.strip {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--bg-input);
+  box-shadow: var(--bevel-in);
+}
+.modal {
+  fill: rgba(255, 255, 255, 0.07);
+}
+.axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.label {
+  fill: var(--text-faint);
+  font-size: 8px;
+  text-anchor: middle;
+  font-family: var(--font);
+}
+.legend {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.swatch {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+}

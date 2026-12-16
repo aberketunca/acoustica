@@ -7,6 +7,10 @@ export function Toolbar() {
   const loadFromStorage = useEditorStore((s) => s.loadFromStorage)
   const clearRoom = useEditorStore((s) => s.clearRoom)
   const objectCount = useEditorStore((s) => s.objects.length)
+  const undo = useEditorStore((s) => s.undo)
+  const redo = useEditorStore((s) => s.redo)
+  const canUndo = useEditorStore((s) => s.past.length > 0)
+  const canRedo = useEditorStore((s) => s.future.length > 0)
 
   const [canLoad, setCanLoad] = useState(false)
   const [saveLabel, setSaveLabel] = useState('Save')
@@ -30,6 +34,12 @@ export function Toolbar() {
       </div>
 
       <div className={styles.actions}>
+        <button className={styles.btn} onClick={undo} disabled={!canUndo} title="Undo">
+          Undo
+        </button>
+        <button className={styles.btn} onClick={redo} disabled={!canRedo} title="Redo">
+          Redo
+        </button>
         <button
           className={styles.btn}
           onClick={() => loadFromStorage()}

@@ -5,9 +5,8 @@
   max-height: 100%;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
-  border-radius: var(--radius);
+  border-radius: 0;
   box-shadow: var(--panel-shadow);
-  backdrop-filter: blur(10px);
   overflow: hidden;
   pointer-events: auto;
 }
@@ -59,7 +58,7 @@
   background: var(--bg-input);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   padding: 6px 24px 6px 10px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -111,7 +110,7 @@
   padding: 10px;
   background: var(--bg-panel-raised);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
 }
 .selIcon {
   display: flex;
@@ -137,7 +136,7 @@
   border: 1px solid var(--border-strong);
   background: var(--bg-panel-raised);
   color: var(--text);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   padding: 8px;
   font-size: 12.5px;
   font-weight: 500;
@@ -169,4 +168,32 @@
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-faint);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.sidebar {
+  width: 264px;
+  border: 2px solid var(--border);
+  box-shadow: var(--bevel), var(--panel-shadow);
+}
+.btn {
+  border: 2px solid var(--border);
+  box-shadow: var(--bevel);
+}
+.btn:hover {
+  background: #354288;
+}
+.btn:active {
+  box-shadow: var(--bevel-in);
+}
+.dimInput {
+  border: 2px solid var(--border);
+  box-shadow: var(--bevel-in);
+}
+.selHeader {
+  border: 2px solid var(--border);
+  box-shadow: var(--bevel-in);
 }

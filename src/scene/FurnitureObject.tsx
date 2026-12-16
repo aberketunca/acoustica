@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { ThreeEvent } from '@react-three/fiber'
 import { Edges } from '@react-three/drei'
 import type { FurnitureDefinition, PlacedObject } from '../types'
+import { dimensionsOf } from '../utils/geometry'
 import { FurnitureGeometry } from './FurnitureGeometry'
 
 interface Props {
@@ -10,6 +11,12 @@ interface Props {
   selected: boolean
   onSelect: (id: string, event: ThreeEvent<PointerEvent>) => void
   onStartDrag: (id: string, event: ThreeEvent<PointerEvent>) => void
+  /** True while a catalog item is armed, so clicks place instead of select. */
+  placing: boolean
+  /** True while a window is armed, so clicks pass through to the walls. */
+  placingWindow: boolean
+  onPlaceAt: (point: { x: number; z: number }) => void
+  onHoverAt: (point: { x: number; z: number }) => void
 }
 
 const SELECT = '#ffd34d'
@@ -18,8 +25,19 @@ const SELECT = '#ffd34d'
  * A placed furniture instance: positions/rotates the geometry and renders a
  * selection affordance (glowing floor tile + accent edges) when selected.
  */
-export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }: Props) {
-  const { width, depth, height } = def.dimensions
+export function FurnitureObject({
+  object,
+  def,
+  selected,
+  onSelect,
+  onStartDrag,
+  placing,
+  placingWindow,
+  onPlaceAt,
+  onHoverAt,
+}: Props) {
+  const dims = dimensionsOf(object, def)
+  const { width, depth, height } = dims
 
   // A slightly inflated transparent box used both as the selection highlight
   // and as a reliable, generous click/drag target for pointer interactions.
@@ -34,7 +52,7 @@ export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }
       position={[object.position.x, object.baseY, object.position.z]}
       rotation={[0, object.rotationY, 0]}
     >
-      <FurnitureGeometry def={def} />
+      <FurnitureGeometry def={def} dimensions={dims} />
 
       {/* Blob shadow on the surface under the object */}
       {height > 0.05 && (
@@ -56,9 +74,19 @@ export function FurnitureObject({ object, def, selected, onSelect, onStartDrag }
       <mesh
         position={[0, height / 2, 0]}
         onPointerDown={(e) => {
+          if (placingWindow) return
           e.stopPropagation()
+          if (placing) {
+            onPlaceAt(e.point)
+            return
+          }
           onSelect(object.id, e)
           onStartDrag(object.id, e)
+        }}
+        onPointerMove={(e) => {
+          if (!placing) return
+          e.stopPropagation()
+          onHoverAt(e.point)
         }}
       >
         <boxGeometry args={boxArgs} />

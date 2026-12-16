@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber'
-import { ContactShadows, OrbitControls } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { useEditorStore } from '../store/useEditorStore'
@@ -9,6 +9,8 @@ import { Lighting } from './Lighting'
 import { Room } from './Room'
 import { FurnitureObject } from './FurnitureObject'
 import { PlacementGhost } from './PlacementGhost'
+import { AnalysisMarkers } from './AnalysisMarkers'
+import { analyze } from '../acoustics/analysis'
 
 export interface SceneHandle {
   resetCamera: () => void
@@ -16,6 +18,7 @@ export interface SceneHandle {
 
 interface SceneProps {
   showGrid: boolean
+  showNotes: boolean
   /** Register an imperative camera-reset handle for the viewport toolbar. */
   onReady?: (handle: SceneHandle) => void
 }
@@ -24,29 +27,29 @@ interface SceneProps {
  * The 3D viewport. Owns camera, OrbitControls and pointer interaction, and
  * renders room + furniture purely from the editor store.
  */
-export function Scene({ showGrid, onReady }: SceneProps) {
+export function Scene({ showGrid, showNotes, onReady }: SceneProps) {
   const room = useEditorStore((s) => s.room)
   // Elevated ~45° starting view scaled to the room size.
   const camStart: [number, number, number] = [
-    room.length * 1.1 + 2.5,
-    room.height * 1.6 + 2,
-    room.width * 1.1 + 2.5,
+    room.length * 0.9 + 1.2,
+    room.height * 1.1 + 1.6,
+    room.width * 0.9 + 1.2,
   ]
 
   return (
     <Canvas
-      shadows
-      dpr={[1, 2]}
+      dpr={0.5}
+      gl={{ antialias: false }}
       camera={{ position: camStart, fov: 45, near: 0.1, far: 100 }}
       onPointerMissed={() => {
         // Clicking empty space clears the current selection.
         useEditorStore.getState().selectObject(null)
       }}
     >
-      <color attach="background" args={['#cfe0f2']} />
-      <fog attach="fog" args={['#cfe0f2', 22, 48]} />
+      <color attach="background" args={['#5d6a8e']} />
+      <fog attach="fog" args={['#5d6a8e', 14, 34]} />
       <Lighting />
-      <SceneContents showGrid={showGrid} onReady={onReady} camStart={camStart} />
+      <SceneContents showGrid={showGrid} showNotes={showNotes} onReady={onReady} camStart={camStart} />
     </Canvas>
   )
 }
@@ -55,7 +58,7 @@ interface ContentsProps extends SceneProps {
   camStart: [number, number, number]
 }
 
-function SceneContents({ showGrid, onReady, camStart }: ContentsProps) {
+function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
   const { camera } = useThree()
 
@@ -66,6 +69,8 @@ function SceneContents({ showGrid, onReady, camStart }: ContentsProps) {
   const placeObject = useEditorStore((s) => s.placeObject)
   const selectObject = useEditorStore((s) => s.selectObject)
   const moveSelected = useEditorStore((s) => s.moveSelected)
+
+  const markers = useMemo(() => analyze(room, objects).markers, [room, objects])
 
   const [dragging, setDragging] = useState(false)
   const [ghost, setGhost] = useState<{ x: number; z: number } | null>(null)
@@ -126,6 +131,7 @@ function SceneContents({ showGrid, onReady, camStart }: ContentsProps) {
       const obj = useEditorStore.getState().objects.find((o) => o.id === id)
       if (!obj) return
       dragOffset.current = { x: event.point.x - obj.position.x, z: event.point.z - obj.position.z }
+      useEditorStore.getState().beginMove()
       setDragging(true)
       const controls = controlsRef.current
       if (controls) controls.enabled = false
@@ -164,16 +170,6 @@ function SceneContents({ showGrid, onReady, camStart }: ContentsProps) {
         onFloorPointerUp={endDrag}
       />
 
-      {/* Soft contact shadows ground the furniture for a friendlier look. */}
-      <ContactShadows
-        position={[0, 0.004, 0]}
-        scale={Math.max(room.length, room.width) * 1.4}
-        resolution={1024}
-        blur={2.4}
-        opacity={0.4}
-        far={room.height}
-        color="#3a2a18"
-      />
 
       {objects.map((obj) => {
         const def = getDefinition(obj.definitionId)
@@ -189,6 +185,8 @@ function SceneContents({ showGrid, onReady, camStart }: ContentsProps) {
           />
         )
       })}
+
+      {showNotes && <AnalysisMarkers markers={markers} />}
 
       {placingDef && ghost && (
         <PlacementGhost def={placingDef} position={ghost} room={room} objects={objects} />

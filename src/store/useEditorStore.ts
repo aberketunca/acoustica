@@ -81,6 +81,21 @@ function computeBaseY(
 }
 
 const STORAGE_KEY = 'akustikko.room.v1'
+const HISTORY_LIMIT = 50
+
+interface Snapshot {
+  room: RoomDimensions
+  objects: PlacedObject[]
+}
+
+function snapshotOf(state: { room: RoomDimensions; objects: PlacedObject[] }): Snapshot {
+  return { room: state.room, objects: state.objects }
+}
+
+/** History fields to merge into a state update that should be undoable. */
+function pushHistory(state: EditorState): { past: Snapshot[]; future: Snapshot[] } {
+  return { past: [...state.past.slice(-(HISTORY_LIMIT - 1)), snapshotOf(state)], future: [] }
+}
 
 export interface EditorState {
   // ---- Room ----
@@ -92,6 +107,16 @@ export interface EditorState {
   loadFromStorage: () => boolean
   hasSavedRoom: () => boolean
   clearRoom: () => void
+
+  // ---- History ----
+  past: Snapshot[]
+  future: Snapshot[]
+  /** Snapshot taken when a drag starts, committed on the first move. */
+  dragSnapshot: Snapshot | null
+  beginMove: () => void
+  undo: () => void
+  redo: () => void
+  duplicateSelected: () => void
 
   // ---- Placement ----
   /** Catalog id currently armed for placement, or null. */
@@ -176,7 +201,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (!parsed.room || !Array.isArray(parsed.objects)) return false
       // Drop any objects whose catalog definition no longer exists.
       const objects = parsed.objects.filter((o) => getDefinition(o.definitionId))
-      set({ room: parsed.room, objects, selectedId: null, placingDefinitionId: null })
+      set({
+        room: parsed.room,
+        objects,
+        selectedId: null,
+        placingDefinitionId: null,
+        past: [],
+        future: [],
+        dragSnapshot: null,
+      })
       return true
     } catch {
       return false
@@ -191,7 +224,64 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
   },
 
-  clearRoom: () => set({ objects: [], selectedId: null, placingDefinitionId: null }),
+  clearRoom: () =>
+    set((state) => {
+      if (state.objects.length === 0) return state
+      return { objects: [], selectedId: null, placingDefinitionId: null, ...pushHistory(state) }
+    }),
+
+  past: [],
+  future: [],
+  dragSnapshot: null,
+
+  beginMove: () => set((state) => ({ dragSnapshot: snapshotOf(state) })),
+
+  undo: () =>
+    set((state) => {
+      const previous = state.past[state.past.length - 1]
+      if (!previous) return state
+      return {
+        past: state.past.slice(0, -1),
+        future: [snapshotOf(state), ...state.future],
+        room: previous.room,
+        objects: previous.objects,
+        selectedId: previous.objects.some((o) => o.id === state.selectedId) ? state.selectedId : null,
+        dragSnapshot: null,
+      }
+    }),
+
+  redo: () =>
+    set((state) => {
+      const next = state.future[0]
+      if (!next) return state
+      return {
+        past: [...state.past, snapshotOf(state)],
+        future: state.future.slice(1),
+        room: next.room,
+        objects: next.objects,
+        selectedId: next.objects.some((o) => o.id === state.selectedId) ? state.selectedId : null,
+        dragSnapshot: null,
+      }
+    }),
+
+  duplicateSelected: () =>
+    set((state) => {
+      const source = state.objects.find((o) => o.id === state.selectedId)
+      const def = source ? getDefinition(source.definitionId) : undefined
+      if (!source || !def) return state
+      const copy: PlacedObject = {
+        ...source,
+        id: nextInstanceId(def.id),
+        position: clampToRoom(
+          { x: source.position.x + 0.3, z: source.position.z + 0.3 },
+          def.dimensions,
+          source.rotationY,
+          state.room,
+        ),
+      }
+      copy.baseY = computeBaseY(copy, def, state.objects, copy.id)
+      return { objects: [...state.objects, copy], selectedId: copy.id, ...pushHistory(state) }
+    }),
 
   placingDefinitionId: null,
   armPlacement: (definitionId) =>
@@ -218,7 +308,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     // Rest on top of whatever it overlaps (e.g. a monitor dropped on a desk).
     obj.baseY = computeBaseY(obj, def, get().objects, obj.id)
     // Placement stays armed so users can drop several of the same item.
-    set((state) => ({ objects: [...state.objects, obj], selectedId: obj.id }))
+    set((state) => ({
+      objects: [...state.objects, obj],
+      selectedId: obj.id,
+      ...pushHistory(state),
+    }))
   },
 
   selectObject: (id) => set({ selectedId: id, placingDefinitionId: null }),
@@ -238,6 +332,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         moved.baseY = computeBaseY(moved, def, state.objects, movingId)
         return moved
       })
+      if (state.dragSnapshot) {
+        return {
+          objects,
+          past: [...state.past.slice(-(HISTORY_LIMIT - 1)), state.dragSnapshot],
+          future: [],
+          dragSnapshot: null,
+        }
+      }
       return { objects }
     }),
 
@@ -260,7 +362,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         rotated.baseY = computeBaseY(rotated, def, state.objects, movingId)
         return rotated
       })
-      return { objects }
+      return { objects, ...pushHistory(state) }
     }),
 
   deleteSelected: () =>
@@ -269,6 +371,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return {
         objects: state.objects.filter((o) => o.id !== state.selectedId),
         selectedId: null,
+        ...pushHistory(state),
       }
     }),
 }))

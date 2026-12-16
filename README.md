@@ -1,65 +1,67 @@
 # acoustica
 
+<<<<<<< HEAD
 acoustica is a browser-based 3D room builder for acoustic planning. You build a room,
 set its dimensions, and arrange furniture and studio equipment from a catalog, viewed
 in an elevated Sims style perspective with a freely rotatable camera.
+=======
+akustikko is a browser based 3D room builder for acoustic planning, styled like a PS1 era
+game. Build a room, furnish it, and get rough estimates of where it is likely to have
+acoustic problems.
+>>>>>>> bf9f495 (feat(acoustics): add room modes, RT60 analysis, and PS1 visual style)
 
-Acoustic analysis is not implemented yet. The app does not show any acoustic results.
-
-## Stack
-
-- React 18, TypeScript, Vite
-- Three.js via @react-three/fiber and @react-three/drei
-- Zustand for editor state (room, placed objects, selection)
-- Plain CSS and CSS Modules
-
-## Run it locally (macOS)
+## Run
 
 ```bash
 npm install
-npm run dev      # dev server at http://localhost:5173
+npm run dev        # http://localhost:5173
+npm run typecheck
+npm run build
 ```
 
-Other scripts:
+## Editor
 
-```bash
-npm run typecheck   # TypeScript, no emit
-npm run build       # type check and production build
-npm run preview     # preview the production build
+- Place: pick an item in the catalog, then click the floor. Placement stays armed.
+- Select and move: click an object, drag it across the floor.
+- Rotate: R (Shift+R reverses) or the buttons, in 90 degree steps.
+- Duplicate: Ctrl or Cmd + D. Delete: Delete or Backspace.
+- Undo and redo: Ctrl or Cmd + Z, Shift+Z or Y.
+- Esc cancels placement or clears the selection.
+- Camera: drag to orbit, scroll to zoom, right drag to pan.
+- Save, Load, Clear: stored in local storage.
+- Items stack, so monitors can sit on a desk.
+
+## Acoustic estimates
+
+All output is an estimate from room size and typical material values, not a measurement.
+
+- Reverb: RT60 per octave band (125 Hz to 4 kHz) with the Sabine equation. The shaded band
+  is 0.2 to 0.5 s, a usual range for a small listening room.
+- Modes: axial room modes and the Schroeder frequency.
+- Notes: rule of thumb checks for long or short decay, modes that coincide, corners
+  without bass traps, monitors near walls, monitor and tweeter placement, the seat
+  position, and untreated first reflection points (mirror image method, using the first
+  chair as the listening position). Markers in the room show where each note applies.
+
+There are no scores. Ray tracing and impulse responses are not implemented.
+
+## Assets
+
+Chair, plant, nightstand, floor lamp, coffee table and side table come from the Free
+Apartment Props pack by Vuena (CC0), in `public/models`. The remaining furniture is built
+from boxes and low segment cylinders in `src/scene/FurnitureGeometry.tsx`.
+
+The PS1 look comes from `src/scene/ps1.ts` (vertex snapping, tiny nearest filtered
+textures), flat shading, a half resolution canvas, and blob shadows.
+
+## Structure
+
 ```
-
-## Using the editor
-
-- Place objects: click a catalog item, then click the floor. Placement stays armed so
-  you can drop several of the same item.
-- Select: click an object in the room to edit it in the right panel.
-- Move: drag a selected object across the floor. Camera orbit pauses while dragging.
-- Rotate: press R (Shift+R reverses) or use the Rotate buttons, in 90 degree steps.
-- Delete: press Delete or Backspace, or use the Delete button.
-- Cancel placement or deselect: press Esc.
-- Camera: left drag to orbit, scroll to zoom, right drag to pan. Reset view recenters.
-- Grid: toggle from the viewport control.
-- Room size: edit Length, Width, Height in the right panel. Furniture that would fall
-  outside a smaller room is moved back inside automatically.
-- Save, Load, Clear: Save writes the current room to local storage, Load restores it,
-  Clear removes all objects.
-
-Objects are clamped to stay inside the walls. Room, grid, and furniture all use meters
-as the single world unit.
-
-## Project structure
-
+src/acoustics/   RT60, room modes, placement notes
+src/components/  toolbar, catalog, inspector, charts, viewport controls
+src/scene/       canvas, room, furniture, PS1 helpers, markers
+src/store/       editor state, history
+src/data/        catalog, materials, model registry, room defaults
+src/types/       types
+src/utils/       geometry helpers
 ```
-src/
-  components/   Toolbar, catalog panel, inspector panel, viewport controls, icons
-  scene/        Canvas setup, room shell, lighting, furniture geometry, interaction
-  store/        Zustand editor store (room, objects, selection, placement, persistence)
-  data/         Furniture catalog and default room dimensions (single source of truth)
-  types/        Domain TypeScript types
-  utils/        Geometry and coordinate helpers (bounds clamping, rotation, footprint)
-  hooks/        Keyboard shortcuts
-  styles/       Global CSS and design tokens
-```
-
-Scene rendering is separated from room and object state and from catalog data. No
-placements are hardcoded in the scene; everything renders from the store.

@@ -106,6 +106,32 @@ export function FurnitureIcon({ kind, size = 28 }: Props) {
           <path d="M12 15c0-3-2-5-5-5 0 3 2 5 5 5zM12 15c0-4 2-7 5-7 0 4-2 7-5 7z" />
         </svg>
       )
+    case 'nightstand':
+      return (
+        <svg {...common}>
+          <rect x="6" y="6" width="12" height="13" rx="0.8" />
+          <path d="M6 12h12M12 9h.01M12 15.5h.01M8 19v2M16 19v2" />
+        </svg>
+      )
+    case 'floorLamp':
+      return (
+        <svg {...common}>
+          <path d="M8 4h8l2 6H6zM12 10v10M8 20h8" />
+        </svg>
+      )
+    case 'coffeeTable':
+      return (
+        <svg {...common}>
+          <path d="M3 11h18M5 11v7M19 11v7M7 8h10l2 3H5z" />
+        </svg>
+      )
+    case 'sideTable':
+      return (
+        <svg {...common}>
+          <ellipse cx="12" cy="9" rx="7" ry="2.5" />
+          <path d="M12 11.5V20M8 20h8" />
+        </svg>
+      )
     default:
       return (
         <svg {...common}>

@@ -5,8 +5,10 @@ import { getDefinition } from '../data/catalog'
 import { ROOM_LIMITS } from '../data/room'
 import type { RoomDimensions } from '../types'
 import { FurnitureIcon } from './FurnitureIcon'
-import { estimateRt60 } from '../acoustics/rt60'
+import { analyze } from '../acoustics/analysis'
 import { Rt60Chart } from './Rt60Chart'
+import { ModesStrip } from './ModesStrip'
+import { NotesList } from './NotesList'
 
 export function InspectorSidebar() {
   const room = useEditorStore((s) => s.room)
@@ -15,6 +17,7 @@ export function InspectorSidebar() {
   const selectedId = useEditorStore((s) => s.selectedId)
   const rotateSelected = useEditorStore((s) => s.rotateSelected)
   const deleteSelected = useEditorStore((s) => s.deleteSelected)
+  const duplicateSelected = useEditorStore((s) => s.duplicateSelected)
 
   const selected = objects.find((o) => o.id === selectedId) ?? null
   const selectedDef = selected ? getDefinition(selected.definitionId) : undefined
@@ -22,9 +25,9 @@ export function InspectorSidebar() {
   const floorArea = room.length * room.width
 
   // Recompute the RT60 estimate whenever the room or its contents change.
-  const rt60 = useMemo(() => estimateRt60(room, objects), [room, objects])
-  // Mid band average (500 Hz and 1 kHz) as a single friendly summary number.
-  const midAverage = (rt60.seconds[2] + rt60.seconds[3]) / 2
+  const analysis = useMemo(() => analyze(room, objects), [room, objects])
+  // Mid band average (500 Hz and 1 kHz) as a single summary number.
+  const midAverage = ((analysis.rt60.seconds[2] ?? 0) + (analysis.rt60.seconds[3] ?? 0)) / 2
 
   const onDim = (key: keyof RoomDimensions, value: string) => {
     const n = Number(value)
@@ -88,6 +91,9 @@ export function InspectorSidebar() {
                 <button className={styles.btn} onClick={() => rotateSelected(1)}>
                   Rotate right
                 </button>
+                <button className={`${styles.btn} ${styles.wide}`} onClick={() => duplicateSelected()}>
+                  Duplicate
+                </button>
                 <button
                   className={`${styles.btn} ${styles.danger}`}
                   onClick={() => deleteSelected()}
@@ -102,14 +108,27 @@ export function InspectorSidebar() {
         </section>
 
         <section className={styles.section}>
-          <h2 className={styles.heading}>Reverb time</h2>
-          <Rt60Chart seconds={rt60.seconds} />
+          <h2 className={styles.heading}>Notes</h2>
+          <NotesList notes={analysis.notes} />
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Reverb</h2>
+          <Rt60Chart seconds={analysis.rt60.seconds} />
           <dl className={styles.infoList}>
             <InfoRow label="Mid RT60" value={`${midAverage.toFixed(2)} s`} />
           </dl>
           <p className={styles.estimateNote}>
-            Rough estimate from room size and typical material values. Not a measurement.
+            Shaded band is 0.2 to 0.5 s. Estimate from room size and typical materials.
           </p>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.heading}>Modes</h2>
+          <ModesStrip modes={analysis.modes} modalLimitHz={analysis.modalLimitHz} />
+          <dl className={styles.infoList}>
+            <InfoRow label="Modal below" value={`${Math.round(analysis.modalLimitHz)} Hz`} />
+          </dl>
         </section>
       </div>
     </aside>

@@ -5,7 +5,7 @@ import type { CatalogCategory, FurnitureDefinition } from '../types'
 import { useEditorStore } from '../store/useEditorStore'
 import { FurnitureIcon } from './FurnitureIcon'
 
-const CATEGORY_ORDER: CatalogCategory[] = ['Bedroom', 'Studio', 'Acoustic Treatment']
+const CATEGORY_ORDER: CatalogCategory[] = ['Bedroom', 'Living', 'Studio', 'Acoustic Treatment']
 
 export function CatalogSidebar() {
   const [query, setQuery] = useState('')

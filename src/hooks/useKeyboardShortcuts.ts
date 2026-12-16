@@ -6,6 +6,8 @@ import { useEditorStore } from '../store/useEditorStore'
  *   Escape        cancel placement, else deselect
  *   R / Shift+R   rotate selected object 90° (Shift reverses direction)
  *   Delete/Backspace  delete selected object
+ *   Ctrl or Cmd + Z, Shift+Z, Y   undo and redo
+ *   Ctrl or Cmd + D   duplicate selected object
  *
  * Shortcuts are ignored while typing in an input/textarea so dimension
  * editing is not disrupted.
@@ -17,6 +19,22 @@ export function useKeyboardShortcuts() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
 
       const store = useEditorStore.getState()
+
+      if (e.metaKey || e.ctrlKey) {
+        const key = e.key.toLowerCase()
+        if (key === 'z') {
+          e.preventDefault()
+          if (e.shiftKey) store.redo()
+          else store.undo()
+        } else if (key === 'y') {
+          e.preventDefault()
+          store.redo()
+        } else if (key === 'd') {
+          e.preventDefault()
+          store.duplicateSelected()
+        }
+        return
+      }
 
       if (e.key === 'Escape') {
         if (store.placingDefinitionId) store.cancelPlacement()

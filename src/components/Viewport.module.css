@@ -23,9 +23,8 @@
 .ctrl {
   border: 1px solid var(--panel-border);
   background: var(--panel-bg);
-  backdrop-filter: blur(10px);
   color: var(--text);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   padding: 7px 14px;
   font-size: 12.5px;
   font-weight: 500;
@@ -47,12 +46,30 @@
   transform: translateX(-50%);
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
-  backdrop-filter: blur(10px);
   color: var(--text-muted);
   padding: 7px 14px;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   font-size: 12.5px;
   z-index: 4;
   pointer-events: none;
   white-space: nowrap;
+}
+
+.viewport canvas {
+  image-rendering: pixelated;
+}
+.ctrl,
+.hint {
+  border: 2px solid var(--border);
+  box-shadow: var(--bevel);
+}
+.ctrl:hover {
+  background: #354288;
+}
+.ctrlActive {
+  color: var(--accent);
+  border-color: var(--border);
+}
+.viewport {
+  background: #5d6a8e;
 }

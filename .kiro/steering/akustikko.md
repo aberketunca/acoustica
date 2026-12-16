@@ -17,7 +17,8 @@ In short:
 - No emojis, marketing or AI-style language, decorative badges, meaningless status
   readouts, arbitrary scores, or unnecessary explanatory text. Avoid em dashes and
   excessive hyphens. Keep labels concise and natural.
-- Do not implement acoustic calculations or show invented acoustic results yet.
+- Acoustic output is a labeled estimate only (RT60, modes, placement notes). No scores,
+  no invented numbers, no prescriptions. Visual style is PS1 low poly. See AGENTS.md.
 - Keep the React, TypeScript, Three.js, React Three Fiber stack. Preserve working code
   and prefer targeted changes. Keep scene, store, data, types, and utils modular.
 - TypeScript stays strict, avoid `any`, and run the type check and build before

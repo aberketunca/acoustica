@@ -29,9 +29,21 @@ These guidelines are persistent. Follow them in this session and every future on
 
 ## Scope and data honesty
 
-- Do not implement acoustic calculations yet.
+- Acoustic output is an estimate only: RT60 per octave band (Sabine), axial room modes,
+  and rule of thumb placement notes. Label it as an estimate. No scores, grades, or
+  precise claims. It points at where problems likely are and does not prescribe fixes.
+- Do not add ray tracing or impulse response simulation without a clear request.
 - Never show invented acoustic results or placeholder data that could be mistaken for
-  real analysis. If a feature does not exist, do not fake its output.
+  real analysis. Every number must trace to a formula and stated inputs.
+
+## Visual style
+
+- The look is a PS1 era game: low resolution canvas, vertex snapping, flat shading,
+  tiny nearest filtered textures, hazy fog, blob shadows. UI is blue bevelled console
+  menus with hard edges and a monospace font.
+- Do not use or imitate EA's Sims assets, logo, or UI art.
+- Third party models must be CC0 or equivalent. Current pack: Free Apartment Props by
+  Vuena (CC0) in public/models, licence text kept alongside.
 
 ## Technical direction
 
@@ -48,6 +60,7 @@ These guidelines are persistent. Follow them in this session and every future on
 
 ## Current furniture set
 
-Room shell (floor and walls), bed, wardrobe, desk, chair, studio monitors, and a few
-acoustic treatment objects. Keep models simple but recognizable. Prioritize reliable
+Room shell (floor and walls), bed, wardrobe, bookshelf, desk, chair, studio monitors,
+subwoofer, acoustic panel, bass trap, rug, plus nightstand, coffee table, side table,
+floor lamp, and plant. Keep models low poly and recognizable. Prioritize reliable
 interaction over visual detail.

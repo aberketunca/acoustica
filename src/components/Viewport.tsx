@@ -5,6 +5,7 @@ import { useEditorStore } from '../store/useEditorStore'
 
 export function Viewport() {
   const [showGrid, setShowGrid] = useState(true)
+  const [showNotes, setShowNotes] = useState(true)
   const sceneRef = useRef<SceneHandle | null>(null)
 
   const objectCount = useEditorStore((s) => s.objects.length)
@@ -16,7 +17,7 @@ export function Viewport() {
 
   return (
     <div className={styles.viewport}>
-      <Scene showGrid={showGrid} onReady={handleReady} />
+      <Scene showGrid={showGrid} showNotes={showNotes} onReady={handleReady} />
 
       <div className={styles.controls}>
         <button
@@ -33,6 +34,14 @@ export function Viewport() {
           title="Toggle the floor grid"
         >
           Grid
+        </button>
+        <button
+          className={`${styles.ctrl} ${showNotes ? styles.ctrlActive : ''}`}
+          onClick={() => setShowNotes((n) => !n)}
+          aria-pressed={showNotes}
+          title="Show note markers in the room"
+        >
+          Markers
         </button>
       </div>
 

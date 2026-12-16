@@ -2,10 +2,15 @@
   display: block;
   width: 100%;
   height: auto;
+  background: var(--bg-input);
+  box-shadow: var(--bevel-in);
 }
 
+.reference {
+  fill: rgba(127, 224, 138, 0.2);
+}
 .grid {
-  stroke: var(--border);
+  stroke: #2f3b7a;
   stroke-width: 1;
 }
 .axis {
@@ -13,24 +18,25 @@
   stroke-width: 1;
 }
 
-.bar {
-  fill: var(--accent);
+.ok {
+  fill: #7fe08a;
 }
-/* A bar whose value exceeds the chart ceiling is drawn in a warmer tone so a
-   very reverberant room reads differently from a controlled one. */
-.barClipped {
-  fill: #e8a24c;
+.high {
+  fill: #ff9b3d;
+}
+.low {
+  fill: #6fb0ff;
 }
 
 .yLabel {
   fill: var(--text-faint);
   font-size: 8px;
   text-anchor: end;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font);
 }
 .xLabel {
   fill: var(--text-muted);
-  font-size: 8.5px;
+  font-size: 8px;
   text-anchor: middle;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font);
 }

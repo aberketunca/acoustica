@@ -1,11 +1,18 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { clampToRoom, makeFootprint, resolveSupportHeight, type SupportCandidate } from '../utils/geometry'
+import {
+  clampToRoom,
+  dimensionsOf,
+  makeFootprint,
+  resolveSupportHeight,
+  type SupportCandidate,
+} from '../utils/geometry'
 import { getDefinition } from '../data/catalog'
-import type { FurnitureDefinition, PlacedObject, RoomDimensions } from '../types'
+import type { Dimensions, PlacedObject, RoomDimensions } from '../types'
 
 interface Props {
-  def: FurnitureDefinition
+  /** Size of the item being placed. */
+  dims: Dimensions
   position: { x: number; z: number }
   room: RoomDimensions
   objects: PlacedObject[]
@@ -21,9 +28,9 @@ const BLOCKED = '#e8604c'
  * when the cursor is inside a valid spot and red when the pointer is pushed
  * against a wall, the way a build mode placement tile does.
  */
-export function PlacementGhost({ def, position, room, objects }: Props) {
-  const clamped = clampToRoom(position, def.dimensions, 0, room)
-  const { width, depth, height } = def.dimensions
+export function PlacementGhost({ dims, position, room, objects }: Props) {
+  const clamped = clampToRoom(position, dims, 0, room)
+  const { width, depth, height } = dims
 
   // If clamping had to move the point, the cursor is over an invalid spot
   // (against a wall), so show the blocked color.
@@ -38,12 +45,12 @@ export function PlacementGhost({ def, position, room, objects }: Props) {
     if (!d) continue
     candidates.push({
       id: o.id,
-      footprint: makeFootprint(o.position, d.dimensions, o.rotationY),
+      footprint: makeFootprint(o.position, dimensionsOf(o, d), o.rotationY),
       baseY: o.baseY,
-      height: d.dimensions.height,
+      height: dimensionsOf(o, d).height,
     })
   }
-  const footprint = makeFootprint(clamped, def.dimensions, 0)
+  const footprint = makeFootprint(clamped, dims, 0)
   const baseY = resolveSupportHeight(footprint, candidates, EMPTY_EXCLUDE)
 
   const tileEdges = useMemo(
