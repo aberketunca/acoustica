@@ -29,6 +29,15 @@ npm run build
 - Esc cancels placement or clears the selection.
 - Camera: drag to orbit, scroll to zoom, right drag to pan.
 - Save, Load, Clear: stored in local storage.
+- Snap (on by default): objects on the floor go flush against a wall when an edge is
+  within 20 cm of it, so two walls make a corner. Elsewhere their edges align to the
+  0.25 m grid. The grid starts at the back left corner, and every metre is the strongest
+  line. Items on a desk are not snapped.
+- Resizing the room: objects against a wall move with that wall, along with anything
+  resting on them. Others stay put and are pushed only when a closing wall reaches them.
+  Typed dimensions apply on Enter or when you leave the field.
+- Hover a marker in the room to see its issue next to the pointer and light up its line
+  in Notes. Hover a note to light up its markers.
 - Items stack, so monitors can sit on a desk. Rugs always lie on the floor.
 - Size: rug, desk, wardrobe, bookshelf and acoustic panel can be resized in the right
   panel, either before placing (with the item armed) or after selecting it. Sizes stay

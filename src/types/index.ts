@@ -61,6 +61,8 @@ export interface FurnitureDefinition {
   color: string
   /** Dimensions the user may change, with their limits in meters. */
   resize?: Partial<Record<keyof Dimensions, ResizeRange>>
+  /** Wall mounted items hang on the nearest wall instead of standing on the floor. */
+  mount?: 'wall'
 }
 
 export interface ResizeRange {
@@ -89,6 +91,8 @@ export interface PlacedObject {
   rotationY: number
   /** User chosen size. Falls back to the catalog dimensions when absent. */
   size?: Dimensions
+  /** Height of the bottom edge for wall mounted items. */
+  mountY?: number
 }
 
 /** Walls that can hold a window. The front wall is the open side of the cutaway. */

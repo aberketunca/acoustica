@@ -73,3 +73,17 @@
 .viewport {
   background: #5d6a8e;
 }
+
+.tooltip {
+  position: absolute;
+  z-index: 6;
+  max-width: 240px;
+  padding: 6px 8px;
+  background: var(--panel-bg);
+  border: 2px solid var(--border);
+  box-shadow: var(--bevel);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}

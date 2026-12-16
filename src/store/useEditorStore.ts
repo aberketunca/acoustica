@@ -7,10 +7,11 @@ import type {
   RoomWindow,
   WindowWall,
 } from '../types'
-import { DEFAULT_ROOM, DEFAULT_WINDOW, ROOM_LIMITS } from '../data/room'
+import { DEFAULT_MOUNT_Y, DEFAULT_ROOM, DEFAULT_WINDOW, ROOM_LIMITS } from '../data/room'
 import { getDefinition } from '../data/catalog'
 import {
   clamp,
+  clampMountY,
   clampToRoom,
   dimensionsOf,
   FLAT_HEIGHT,
@@ -18,6 +19,7 @@ import {
   footprintsOverlap,
   isRotatedQuarter,
   makeFootprint,
+  mountOnWall,
   resolveSupportHeight,
   rotateQuarter,
   snapToRoom,
@@ -83,7 +85,7 @@ function computeBaseY(
   const candidates: SupportCandidate[] = []
   for (const o of allObjects) {
     const d = getDefinition(o.definitionId)
-    if (!d) continue
+    if (!d || d.mount) continue
     candidates.push(o.id === target.id ? toCandidate(target, def) : toCandidate(o, d))
   }
   const excluded = collectStackedIds(movingId, candidates)
@@ -104,6 +106,11 @@ function placeAt(
   snap: boolean = state.snap,
 ): PlacedObject {
   const dims = dimensionsOf(obj, def)
+  if (def.mount === 'wall') {
+    const spot = mountOnWall(wanted, dims, state.room, snap)
+    const mountY = clampMountY(obj.mountY ?? DEFAULT_MOUNT_Y, dims.height, state.room)
+    return { ...obj, position: spot.position, rotationY: spot.rotationY, baseY: mountY, mountY }
+  }
   const clamped = clampToRoom(wanted, dims, obj.rotationY, state.room)
   let placed: PlacedObject = { ...obj, position: clamped }
   placed.baseY = computeBaseY(placed, def, state.objects, obj.id)
@@ -136,7 +143,7 @@ function carryWithWalls(
     const dims = dimensionsOf(obj, def)
     let dx = 0
     let dz = 0
-    if (obj.baseY < 0.001) {
+    if (obj.baseY < 0.001 || def.mount) {
       const { halfX, halfZ } = footprintHalfExtents(dims, obj.rotationY)
       const { x, z } = obj.position
       if (x - halfX + previous.length / 2 <= FLUSH) dx = -room.length / 2 + halfX - x
@@ -180,6 +187,11 @@ function settleObjects(objects: PlacedObject[], room: RoomDimensions): PlacedObj
     const def = getDefinition(obj.definitionId)
     if (!def) {
       settled.set(obj.id, obj)
+      continue
+    }
+    if (def.mount) {
+      const mountY = clampMountY(obj.mountY ?? DEFAULT_MOUNT_Y, dimensionsOf(obj, def).height, room)
+      settled.set(obj.id, { ...obj, baseY: mountY, mountY })
       continue
     }
     const others = reclamped.map((o) => settled.get(o.id) ?? o)
@@ -304,6 +316,7 @@ export interface EditorState {
   moveSelected: (position: { x: number; z: number }) => void
   rotateSelected: (direction?: 1 | -1) => void
   setSelectedSize: (patch: Partial<Dimensions>) => void
+  setSelectedMountY: (y: number) => void
   deleteSelected: () => void
 
   // Windows
@@ -355,7 +368,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         windows?: RoomWindow[]
       }
       if (!parsed.room || !Array.isArray(parsed.objects)) return false
-      const objects = parsed.objects.filter((o) => getDefinition(o.definitionId))
+      const objects = parsed.objects
+        .filter((o) => getDefinition(o.definitionId))
+        .map((o) => {
+          const def = getDefinition(o.definitionId)
+          if (!def?.mount || !parsed.room) return o
+          return placeAt(o, def, o.position, { room: parsed.room, objects: [], snap: false })
+        })
       const windows = (parsed.windows ?? []).filter((w) => WINDOW_WALLS.includes(w.wall))
       set({
         room: parsed.room,
@@ -546,7 +565,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const objects = state.objects.map((obj) => {
         if (obj.id !== movingId) return obj
         const def = getDefinition(obj.definitionId)
-        if (!def) return obj
+        if (!def || def.mount) return obj
         const rotationY = rotateQuarter(obj.rotationY, direction)
         const size = obj.size && def.resize ? clampSize(def, obj.size, state.room, rotationY) : obj.size
         return placeAt({ ...obj, rotationY, ...(size ? { size } : {}) }, def, obj.position, state)
@@ -564,6 +583,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return {
         objects: state.objects.map((o) => (o.id === obj.id ? resized : o)),
         ...pushEditHistory(state, `size:${obj.id}`),
+      }
+    }),
+
+  setSelectedMountY: (y) =>
+    set((state) => {
+      const obj = state.objects.find((o) => o.id === state.selectedId)
+      const def = obj ? getDefinition(obj.definitionId) : undefined
+      if (!obj || def?.mount !== 'wall') return state
+      const mountY = clampMountY(y, dimensionsOf(obj, def).height, state.room)
+      return {
+        objects: state.objects.map((o) => (o.id === obj.id ? { ...o, mountY, baseY: mountY } : o)),
+        ...pushEditHistory(state, `mount:${obj.id}`),
       }
     }),
 

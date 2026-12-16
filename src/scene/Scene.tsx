@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { useEditorStore } from '../store/useEditorStore'
 import { getDefinition } from '../data/catalog'
 import { DEFAULT_WINDOW } from '../data/room'
+import { dimensionsOf } from '../utils/geometry'
 import type { WindowWall } from '../types'
 import {
   clampWindowSize,
@@ -34,10 +35,8 @@ interface SceneProps {
   onReady?: (handle: SceneHandle) => void
 }
 
-const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
-
 type Drag =
-  | { kind: 'object'; offset: { x: number; z: number } }
+  | { kind: 'object'; offset: { x: number; z: number }; planeY: number }
   | { kind: 'window'; id: string; wall: WindowWall; grab: number }
 
 function planeOf(wall: WindowWall, room: { length: number; width: number; height: number }): THREE.Plane {
@@ -95,6 +94,7 @@ function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps
   const placingDefinitionId = useEditorStore((s) => s.placingDefinitionId)
   const placingSize = useEditorStore((s) => s.placingSize)
   const placingWindow = useEditorStore((s) => s.placingWindow)
+  const snap = useEditorStore((s) => s.snap)
   const placeObject = useEditorStore((s) => s.placeObject)
   const placeWindow = useEditorStore((s) => s.placeWindow)
   const selectObject = useEditorStore((s) => s.selectObject)
@@ -152,7 +152,8 @@ function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps
       raycaster.setFromCamera(ndc, camera)
       const state = useEditorStore.getState()
       if (drag.kind === 'object') {
-        if (raycaster.ray.intersectPlane(FLOOR_PLANE, hit)) {
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -drag.planeY)
+        if (raycaster.ray.intersectPlane(plane, hit)) {
           state.moveSelected({ x: hit.x - drag.offset.x, z: hit.z - drag.offset.z })
         }
       } else if (raycaster.ray.intersectPlane(planeOf(drag.wall, state.room), hit)) {
@@ -172,10 +173,20 @@ function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps
       const state = useEditorStore.getState()
       if (state.placingDefinitionId) return
       const obj = state.objects.find((o) => o.id === id)
+      const def = obj ? getDefinition(obj.definitionId) : undefined
+      if (!obj || !def) return
+      // Wall mounted items are dragged on a plane through their middle, so the
+      // pointer tracks the item itself rather than the floor behind the wall.
+      const planeY = def.mount ? obj.baseY + dimensionsOf(obj, def).height / 2 : 0
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY)
       const hit = new THREE.Vector3()
-      if (!obj || !event.ray.intersectPlane(FLOOR_PLANE, hit)) return
+      if (!event.ray.intersectPlane(plane, hit)) return
       state.beginMove()
-      beginDrag({ kind: 'object', offset: { x: hit.x - obj.position.x, z: hit.z - obj.position.z } })
+      beginDrag({
+        kind: 'object',
+        offset: { x: hit.x - obj.position.x, z: hit.z - obj.position.z },
+        planeY,
+      })
     },
     [beginDrag],
   )
@@ -280,7 +291,14 @@ function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps
       {showNotes && <AnalysisMarkers markers={markers} />}
 
       {placingDims && ghost && (
-        <PlacementGhost dims={placingDims} position={ghost} room={room} objects={objects} />
+        <PlacementGhost
+          dims={placingDims}
+          position={ghost}
+          room={room}
+          objects={objects}
+          snap={snap}
+          mounted={placingDef?.mount === 'wall'}
+        />
       )}
 
       {windowPreview && (

@@ -55,7 +55,7 @@ export function FurnitureObject({
       <FurnitureGeometry def={def} dimensions={dims} />
 
       {/* Blob shadow on the surface under the object */}
-      {height > 0.05 && (
+      {height > 0.05 && !def.mount && (
         <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[width * 1.08, depth * 1.08]} />
           <meshBasicMaterial color="#000000" transparent opacity={0.28} depthWrite={false} />
@@ -63,7 +63,7 @@ export function FurnitureObject({
       )}
 
       {/* Build mode style selection tile on the surface under the object */}
-      {selected && (
+      {selected && !def.mount && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[width + 0.12, depth + 0.12]} />
           <meshBasicMaterial color={SELECT} transparent opacity={0.3} depthWrite={false} />

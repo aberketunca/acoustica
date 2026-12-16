@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Edges } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { RoomWindow } from '../types'
+import { WALL_THICKNESS } from '../data/room'
 import { Ps1Material } from './Ps1Material'
 
 const FRAME = 0.05
@@ -53,7 +54,7 @@ export function WindowModel({ win, wallH, selected = false, ghost = false, onPoi
   const midY = sill + visibleH / 2
 
   return (
-    <group position={[offset, 0, 0]} onPointerDown={onPointerDown}>
+    <group position={[offset, 0, -WALL_THICKNESS / 2]} onPointerDown={onPointerDown}>
       {/* Side and bottom frame, plus top when the window is fully visible */}
       <Piece size={[FRAME, visibleH, DEPTH]} pos={[-(width / 2 - FRAME / 2), midY, 0]} color={frameColor} ghost={ghost} />
       <Piece size={[FRAME, visibleH, DEPTH]} pos={[width / 2 - FRAME / 2, midY, 0]} color={frameColor} ghost={ghost} />

@@ -137,9 +137,10 @@ export const CATALOG: FurnitureDefinition[] = [
   {
     id: 'acoustic-panel',
     label: 'Acoustic Panel',
-    description: 'Absorptive panel on a stand.',
+    description: 'Absorptive panel mounted on a wall.',
     category: 'Acoustic Treatment',
     kind: 'acousticPanel',
+    mount: 'wall',
     dimensions: { width: 0.6, depth: 0.08, height: 1.2 },
     color: '#5b7a8c',
     resize: { width: { min: 0.3, max: 1.2 }, height: { min: 0.6, max: 2.4 } },

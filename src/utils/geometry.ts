@@ -174,3 +174,52 @@ export function snapToRoom(
     z: snapAxis(position.z, halfZ, room.width / 2),
   }
 }
+
+export type MountWall = 'back' | 'left' | 'right'
+
+/** Keep a mounted item's bottom edge between the floor and the ceiling. */
+export function clampMountY(y: number, height: number, room: RoomDimensions): number {
+  return clamp(y, 0.05, Math.max(0.05, room.height - height - 0.05))
+}
+
+/**
+ * Hang an item on the wall nearest to a spot. It sits flush against that wall,
+ * faces into the room, and slides along the wall (to the grid when snapping).
+ * The front wall is the open side of the cutaway, so it is never used.
+ */
+export function mountOnWall(
+  wanted: { x: number; z: number },
+  dims: Dimensions,
+  room: RoomDimensions,
+  snap: boolean,
+): { position: { x: number; z: number }; rotationY: number; wall: MountWall } {
+  const distances: [MountWall, number][] = [
+    ['back', Math.abs(wanted.z + room.width / 2)],
+    ['left', Math.abs(wanted.x + room.length / 2)],
+    ['right', Math.abs(room.length / 2 - wanted.x)],
+  ]
+  distances.sort((a, b) => a[1] - b[1])
+  const wall = distances[0]?.[0] ?? 'back'
+  const half = dims.width / 2
+  const along = (value: number, length: number): number => {
+    const limit = Math.max(0, length / 2 - half)
+    const v = clamp(value, -limit, limit)
+    return snap ? clamp(snapAxis(v, half, length / 2), -limit, limit) : v
+  }
+  const depth = dims.depth / 2
+  if (wall === 'back') {
+    return { wall, rotationY: 0, position: { x: along(wanted.x, room.length), z: -room.width / 2 + depth } }
+  }
+  if (wall === 'left') {
+    return {
+      wall,
+      rotationY: HALF_PI,
+      position: { x: -room.length / 2 + depth, z: along(wanted.z, room.width) },
+    }
+  }
+  return {
+    wall,
+    rotationY: normalizeAngle(-HALF_PI),
+    position: { x: room.length / 2 - depth, z: along(wanted.z, room.width) },
+  }
+}

@@ -33,3 +33,9 @@ export const WINDOW_LIMITS = {
 
 /** Size of a window when first placed. */
 export const DEFAULT_WINDOW = { width: 1.0, height: 0.8, sill: 0.7 } as const
+
+/** Wall thickness. Walls sit outside the room edge so their inner face is the room edge. */
+export const WALL_THICKNESS = 0.08
+
+/** Default height of the bottom edge of wall mounted items. */
+export const DEFAULT_MOUNT_Y = 0.3

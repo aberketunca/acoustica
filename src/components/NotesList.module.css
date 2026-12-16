@@ -30,3 +30,12 @@
   font-size: 12px;
   color: var(--text-muted);
 }
+
+.hot {
+  border-left-color: #fff2a0;
+  background: #28357f;
+  box-shadow: 0 0 0 2px rgba(255, 242, 160, 0.5), 0 0 14px rgba(255, 242, 160, 0.45);
+}
+.hot .area {
+  color: #fff2a0;
+}

@@ -33,6 +33,7 @@ export function InspectorSidebar() {
   const deleteSelected = useEditorStore((s) => s.deleteSelected)
   const duplicateSelected = useEditorStore((s) => s.duplicateSelected)
   const setSelectedSize = useEditorStore((s) => s.setSelectedSize)
+  const setSelectedMountY = useEditorStore((s) => s.setSelectedMountY)
   const setPlacingSize = useEditorStore((s) => s.setPlacingSize)
   const updateSelectedWindow = useEditorStore((s) => s.updateSelectedWindow)
 
@@ -141,13 +142,28 @@ export function InspectorSidebar() {
               {selectedDef.resize && (
                 <SizeFields def={selectedDef} dims={selectedDims} onChange={setSelectedSize} />
               )}
+              {selectedDef.mount === 'wall' && selected && (
+                <div className={styles.dimGrid}>
+                  <NumberField
+                    label="Mount height"
+                    value={selected.mountY ?? selected.baseY}
+                    min={0.05}
+                    max={Math.max(0.05, room.height - selectedDims.height - 0.05)}
+                    onCommit={setSelectedMountY}
+                  />
+                </div>
+              )}
               <div className={styles.actions}>
-                <button className={styles.btn} onClick={() => rotateSelected(-1)}>
-                  Rotate left
-                </button>
-                <button className={styles.btn} onClick={() => rotateSelected(1)}>
-                  Rotate right
-                </button>
+                {selectedDef.mount !== 'wall' && (
+                  <>
+                    <button className={styles.btn} onClick={() => rotateSelected(-1)}>
+                      Rotate left
+                    </button>
+                    <button className={styles.btn} onClick={() => rotateSelected(1)}>
+                      Rotate right
+                    </button>
+                  </>
+                )}
                 <button className={`${styles.btn} ${styles.wide}`} onClick={() => duplicateSelected()}>
                   Duplicate
                 </button>
@@ -237,8 +253,8 @@ interface NumberFieldProps {
 }
 
 /**
- * Meter field that keeps what you type until you leave it, so a value can pass
- * through numbers below the minimum while typing. Valid values apply at once.
+ * Meter field. Typed values apply on Enter or when you leave the field. The
+ * step arrows apply at once.
  */
 function NumberField({ label, value, min, max, onCommit }: NumberFieldProps) {
   const [draft, setDraft] = useState<string | null>(null)
@@ -264,13 +280,23 @@ function NumberField({ label, value, min, max, onCommit }: NumberFieldProps) {
           max={max}
           value={shown}
           onChange={(e) => {
-            setDraft(e.target.value)
+            const typed = Boolean((e.nativeEvent as Partial<InputEvent>).inputType)
             const n = Number(e.target.value)
-            if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) onCommit(n)
+            if (typed) {
+              // Typing waits for Enter or leaving the field, so passing through
+              // a number like 3 on the way to 3.2 does not push the furniture.
+              setDraft(e.target.value)
+            } else if (e.target.value.trim() !== '' && Number.isFinite(n)) {
+              setDraft(null)
+              onCommit(Math.min(Math.max(n, min), max))
+            }
           }}
           onBlur={finish}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Enter') {
+              finish()
+              e.currentTarget.blur()
+            }
           }}
         />
         <span className={styles.unit}>m</span>

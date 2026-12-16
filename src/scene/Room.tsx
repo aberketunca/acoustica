@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from 'react'
-import { Grid } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RoomDimensions, RoomWindow, WindowWall } from '../types'
@@ -11,10 +10,11 @@ import {
   wallPieces,
   type WallPiece,
 } from '../utils/windows'
+import { WALL_THICKNESS } from '../data/room'
 import { plasterTexture, ps1BeforeCompile, tiled, woodTexture } from './ps1'
 import { WindowModel } from './WindowModel'
+import { FloorGrid } from './FloorGrid'
 
-const WALL_THICKNESS = 0.08
 const FLOOR_THICKNESS = 0.1
 const BASEBOARD_HEIGHT = 0.12
 
@@ -44,7 +44,7 @@ function WallBox({ piece, onDown, onMove }: WallBoxProps) {
   const map = useMemo(() => tiled(basePlaster, piece.w, piece.h), [piece.w, piece.h])
   useEffect(() => () => map.dispose(), [map])
   return (
-    <mesh position={[piece.cx, piece.cy, 0]} onPointerDown={onDown} onPointerMove={onMove}>
+    <mesh position={[piece.cx, piece.cy, -WALL_THICKNESS / 2]} onPointerDown={onDown} onPointerMove={onMove}>
       <boxGeometry args={[piece.w, piece.h, WALL_THICKNESS]} />
       <meshPhongMaterial map={map} shininess={0} specular="#000000" onBeforeCompile={ps1BeforeCompile} />
     </mesh>
@@ -97,7 +97,7 @@ function Wall({
           }}
         />
       ))}
-      <mesh position={[0, BASEBOARD_HEIGHT / 2, WALL_THICKNESS / 2 + 0.01]}>
+      <mesh position={[0, BASEBOARD_HEIGHT / 2, 0.01]}>
         <boxGeometry args={[length, BASEBOARD_HEIGHT, 0.02]} />
         <meshPhongMaterial color="#e8dfc8" shininess={0} specular="#000000" onBeforeCompile={ps1BeforeCompile} />
       </mesh>
@@ -128,7 +128,10 @@ export function Room({
   onWindowPointerDown,
 }: RoomProps) {
   const { length, width } = room
-  const floorMap = useMemo(() => tiled(baseWood, length, width), [length, width])
+  const floorMap = useMemo(
+    () => tiled(baseWood, length + WALL_THICKNESS * 2, width + WALL_THICKNESS * 2),
+    [length, width],
+  )
   useEffect(() => () => floorMap.dispose(), [floorMap])
 
   return (
@@ -138,27 +141,11 @@ export function Room({
         onPointerDown={(e) => onFloorPointerDown?.(e.point)}
         onPointerMove={(e) => onFloorPointerMove?.(e.point)}
       >
-        <boxGeometry args={[length, FLOOR_THICKNESS, width]} />
+        <boxGeometry args={[length + WALL_THICKNESS * 2, FLOOR_THICKNESS, width + WALL_THICKNESS * 2]} />
         <meshPhongMaterial map={floorMap} shininess={0} specular="#000000" onBeforeCompile={ps1BeforeCompile} />
       </mesh>
 
-      {showGrid && (
-        <Grid
-          position={[0, 0.003, 0]}
-          args={[length, width]}
-          cellSize={0.5}
-          cellThickness={0.6}
-          cellColor="#6b4a2a"
-          sectionSize={1}
-          sectionThickness={1.0}
-          sectionColor="#4a3018"
-          fadeDistance={30}
-          fadeStrength={1}
-          followCamera={false}
-          infiniteGrid={false}
-          side={THREE.DoubleSide}
-        />
-      )}
+      {showGrid && <FloorGrid room={room} />}
 
       {WINDOW_WALLS.map((wall) => (
         <Wall

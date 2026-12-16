@@ -185,11 +185,12 @@ function Subwoofer({ w, d, h, c }: DimProps & { h: number }) {
 function Panel({ w, d, h, c }: DimProps & { h: number }) {
   return (
     <group>
-      <Part size={[w * 0.7, 0.04, 0.22]} pos={[0, 0.02, 0]} color="#1d1d22" />
-      <Part size={[w, h - 0.04, d]} pos={[0, 0.04 + (h - 0.04) / 2, 0]} color={c} />
+      <Part size={[w, h, d]} pos={[0, h / 2, 0]} color={c} />
       {[0.25, 0.5, 0.75].map((f) => (
         <Part key={f} size={[w * 0.9, 0.03, d + 0.01]} pos={[0, h * f, 0]} color="#7595a8" />
       ))}
+      <Part size={[w + 0.02, 0.025, d + 0.01]} pos={[0, 0.0125, 0]} color="#1d1d22" />
+      <Part size={[w + 0.02, 0.025, d + 0.01]} pos={[0, h - 0.0125, 0]} color="#1d1d22" />
     </group>
   )
 }

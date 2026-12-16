@@ -1,9 +1,12 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { DEFAULT_MOUNT_Y } from '../data/room'
 import {
+  clampMountY,
   clampToRoom,
   dimensionsOf,
   makeFootprint,
+  mountOnWall,
   resolveSupportHeight,
   snapToRoom,
   type SupportCandidate,
@@ -18,6 +21,8 @@ interface Props {
   room: RoomDimensions
   objects: PlacedObject[]
   snap: boolean
+  /** True for items that hang on a wall. */
+  mounted?: boolean
 }
 
 const EMPTY_EXCLUDE = new Set<string>()
@@ -29,13 +34,13 @@ const BLOCKED = '#e8604c'
  * the room, snapped when snapping is on, and lifted onto whatever it overlaps.
  * The floor tile is red only when the pointer is pushed against a wall.
  */
-export function PlacementGhost({ dims, position, room, objects, snap }: Props) {
+export function PlacementGhost({ dims, position, room, objects, snap, mounted = false }: Props) {
   const { width, depth, height } = dims
 
   const candidates: SupportCandidate[] = []
   for (const o of objects) {
     const d = getDefinition(o.definitionId)
-    if (!d) continue
+    if (!d || d.mount) continue
     const od = dimensionsOf(o, d)
     candidates.push({
       id: o.id,
@@ -59,6 +64,19 @@ export function PlacementGhost({ dims, position, room, objects, snap }: Props) {
     () => new THREE.EdgesGeometry(new THREE.PlaneGeometry(width, depth)),
     [width, depth],
   )
+
+  if (mounted) {
+    const wallSpot = mountOnWall(position, dims, room, snap)
+    const mountY = clampMountY(DEFAULT_MOUNT_Y, height, room)
+    return (
+      <group position={[wallSpot.position.x, 0, wallSpot.position.z]} rotation={[0, wallSpot.rotationY, 0]}>
+        <mesh position={[0, mountY + height / 2, 0]} raycast={() => undefined}>
+          <boxGeometry args={[width, height, depth]} />
+          <meshStandardMaterial color={VALID} transparent opacity={0.45} />
+        </mesh>
+      </group>
+    )
+  }
 
   return (
     <group position={[spot.x, 0, spot.z]}>
