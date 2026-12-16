@@ -12,6 +12,8 @@ export function CatalogSidebar() {
   const placingDefinitionId = useEditorStore((s) => s.placingDefinitionId)
   const armPlacement = useEditorStore((s) => s.armPlacement)
   const cancelPlacement = useEditorStore((s) => s.cancelPlacement)
+  const placingWindow = useEditorStore((s) => s.placingWindow)
+  const armWindow = useEditorStore((s) => s.armWindow)
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -29,7 +31,9 @@ export function CatalogSidebar() {
     else armPlacement(def.id)
   }
 
-  const totalResults = Array.from(grouped.values()).reduce((n, items) => n + items.length, 0)
+  const showWindow = !query.trim() || 'window'.includes(query.trim().toLowerCase())
+  const totalResults =
+    Array.from(grouped.values()).reduce((n, items) => n + items.length, 0) + (showWindow ? 1 : 0)
 
   return (
     <aside className={styles.sidebar} aria-label="Catalog">
@@ -76,6 +80,26 @@ export function CatalogSidebar() {
             </section>
           )
         })}
+        {showWindow && (
+          <section className={styles.category}>
+            <h3 className={styles.categoryTitle}>Room</h3>
+            <ul className={styles.grid}>
+              <li>
+                <button
+                  className={`${styles.card} ${placingWindow ? styles.cardActive : ''}`}
+                  onClick={() => (placingWindow ? cancelPlacement() : armWindow())}
+                  aria-pressed={placingWindow}
+                  title="Place a window on a wall"
+                >
+                  <span className={styles.icon}>
+                    <FurnitureIcon kind="window" />
+                  </span>
+                  <span className={styles.label}>Window</span>
+                </button>
+              </li>
+            </ul>
+          </section>
+        )}
       </div>
     </aside>
   )

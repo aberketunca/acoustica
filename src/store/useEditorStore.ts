@@ -1,37 +1,47 @@
 import { create } from 'zustand'
-import type { FurnitureDefinition, PlacedObject, RoomDimensions } from '../types'
-import { DEFAULT_ROOM, ROOM_LIMITS } from '../data/room'
+import type {
+  Dimensions,
+  FurnitureDefinition,
+  PlacedObject,
+  RoomDimensions,
+  RoomWindow,
+  WindowWall,
+} from '../types'
+import { DEFAULT_ROOM, DEFAULT_WINDOW, ROOM_LIMITS } from '../data/room'
 import { getDefinition } from '../data/catalog'
 import {
   clamp,
   clampToRoom,
+  dimensionsOf,
   footprintsOverlap,
+  isRotatedQuarter,
   makeFootprint,
   resolveSupportHeight,
   rotateQuarter,
   type SupportCandidate,
 } from '../utils/geometry'
+import { clampWindowSize, resolveOffset, WINDOW_WALLS } from '../utils/windows'
 
 let instanceCounter = 0
-function nextInstanceId(definitionId: string): string {
+function nextInstanceId(prefix: string): string {
   instanceCounter += 1
-  return `${definitionId}-${instanceCounter}`
+  return `${prefix}-${instanceCounter}`
 }
 
 /** Build a support candidate for an object (its footprint + resting heights). */
 function toCandidate(obj: PlacedObject, def: FurnitureDefinition): SupportCandidate {
+  const dims = dimensionsOf(obj, def)
   return {
     id: obj.id,
-    footprint: makeFootprint(obj.position, def.dimensions, obj.rotationY),
+    footprint: makeFootprint(obj.position, dims, obj.rotationY),
     baseY: obj.baseY,
-    height: def.dimensions.height,
+    height: dims.height,
   }
 }
 
 /**
  * Collect the id of `rootId` plus every object transitively resting on top of
- * it. Used to exclude an object's own "stack" when recomputing its support
- * height, so dragging a desk never tries to stand the desk on its own monitors.
+ * it, so dragging a desk never tries to stand the desk on its own monitors.
  */
 function collectStackedIds(rootId: string, candidates: SupportCandidate[]): Set<string> {
   const byId = new Map(candidates.map((c) => [c.id, c]))
@@ -41,7 +51,6 @@ function collectStackedIds(rootId: string, candidates: SupportCandidate[]): Set<
     changed = false
     for (const c of candidates) {
       if (excluded.has(c.id)) continue
-      // Resting on something already excluded, at the matching height?
       for (const exId of excluded) {
         const support = byId.get(exId)
         if (!support) continue
@@ -59,10 +68,7 @@ function collectStackedIds(rootId: string, candidates: SupportCandidate[]): Set<
   return excluded
 }
 
-/**
- * Compute the resting surface height for a single object given all objects in
- * the scene. `movingId` (and its stack) are excluded from its own supports.
- */
+/** Resting surface height for one object given all objects in the scene. */
 function computeBaseY(
   target: PlacedObject,
   def: FurnitureDefinition,
@@ -76,63 +82,155 @@ function computeBaseY(
     candidates.push(o.id === target.id ? toCandidate(target, def) : toCandidate(o, d))
   }
   const excluded = collectStackedIds(movingId, candidates)
-  const moverFootprint = makeFootprint(target.position, def.dimensions, target.rotationY)
+  const moverFootprint = makeFootprint(target.position, dimensionsOf(target, def), target.rotationY)
   return resolveSupportHeight(moverFootprint, candidates, excluded)
+}
+
+/** Keep every object inside the room and re-settle what rests on what. */
+function settleObjects(objects: PlacedObject[], room: RoomDimensions): PlacedObject[] {
+  const reclamped = objects.map((obj) => {
+    const def = getDefinition(obj.definitionId)
+    if (!def) return obj
+    const size = obj.size && def.resize ? clampSize(def, obj.size, room, obj.rotationY) : obj.size
+    const fitted = size ? { ...obj, size } : obj
+    return { ...fitted, position: clampToRoom(fitted.position, dimensionsOf(fitted, def), fitted.rotationY, room) }
+  })
+  const order = [...reclamped].sort((a, b) => a.baseY - b.baseY)
+  const settled = new Map<string, PlacedObject>()
+  for (const obj of order) {
+    const def = getDefinition(obj.definitionId)
+    if (!def) {
+      settled.set(obj.id, obj)
+      continue
+    }
+    const others = reclamped.map((o) => settled.get(o.id) ?? o)
+    const next = { ...obj }
+    next.baseY = computeBaseY(next, def, others, obj.id)
+    settled.set(obj.id, next)
+  }
+  return reclamped.map((o) => settled.get(o.id) ?? o)
+}
+
+/** Fit every window to the room after a size change. Drops ones with no space. */
+function settleWindows(windows: RoomWindow[], room: RoomDimensions): RoomWindow[] {
+  const kept: RoomWindow[] = []
+  for (const win of windows) {
+    const sized = clampWindowSize(win, room)
+    const offset = resolveOffset(sized, kept, room)
+    if (offset !== null) kept.push({ ...sized, id: win.id, offset })
+  }
+  return kept
+}
+
+/**
+ * Limit a requested object size to its catalog range and to the room, taking
+ * the object's rotation into account so it never has to poke through a wall.
+ */
+function clampSize(
+  def: FurnitureDefinition,
+  size: Dimensions,
+  room: RoomDimensions,
+  rotationY = 0,
+): Dimensions {
+  const next = { ...size }
+  const turned = isRotatedQuarter(rotationY)
+  const roomCap = {
+    width: turned ? room.width : room.length,
+    depth: turned ? room.length : room.width,
+    height: Infinity,
+  }
+  for (const key of ['width', 'depth', 'height'] as const) {
+    const range = def.resize?.[key]
+    if (!range) continue
+    const cap = Math.max(range.min, Math.min(range.max, roomCap[key]))
+    next[key] = clamp(size[key], range.min, cap)
+  }
+  return next
 }
 
 const STORAGE_KEY = 'akustikko.room.v1'
 const HISTORY_LIMIT = 50
+const EDIT_GROUP_MS = 1200
 
 interface Snapshot {
   room: RoomDimensions
   objects: PlacedObject[]
+  windows: RoomWindow[]
 }
 
-function snapshotOf(state: { room: RoomDimensions; objects: PlacedObject[] }): Snapshot {
-  return { room: state.room, objects: state.objects }
+function snapshotOf(state: { room: RoomDimensions; objects: PlacedObject[]; windows: RoomWindow[] }): Snapshot {
+  return { room: state.room, objects: state.objects, windows: state.windows }
 }
 
 /** History fields to merge into a state update that should be undoable. */
-function pushHistory(state: EditorState): { past: Snapshot[]; future: Snapshot[] } {
-  return { past: [...state.past.slice(-(HISTORY_LIMIT - 1)), snapshotOf(state)], future: [] }
+function pushHistory(state: EditorState): Pick<EditorState, 'past' | 'future' | 'editKey'> {
+  return { past: [...state.past.slice(-(HISTORY_LIMIT - 1)), snapshotOf(state)], future: [], editKey: null }
+}
+
+/**
+ * Like pushHistory, but repeated edits of the same thing within a short time
+ * share one undo step, so typing a number does not create many steps.
+ */
+function pushEditHistory(
+  state: EditorState,
+  key: string,
+): Partial<Pick<EditorState, 'past' | 'future' | 'editKey' | 'editAt'>> {
+  const now = Date.now()
+  if (state.editKey === key && now - state.editAt < EDIT_GROUP_MS) return { editAt: now }
+  return { ...pushHistory(state), editKey: key, editAt: now }
 }
 
 export interface EditorState {
-  // ---- Room ----
+  // Room
   room: RoomDimensions
   setRoomDimensions: (next: Partial<RoomDimensions>) => void
 
-  // ---- Persistence ----
+  // Persistence
   saveToStorage: () => boolean
   loadFromStorage: () => boolean
   hasSavedRoom: () => boolean
   clearRoom: () => void
 
-  // ---- History ----
+  // History
   past: Snapshot[]
   future: Snapshot[]
   /** Snapshot taken when a drag starts, committed on the first move. */
   dragSnapshot: Snapshot | null
+  editKey: string | null
+  editAt: number
   beginMove: () => void
   undo: () => void
   redo: () => void
   duplicateSelected: () => void
 
-  // ---- Placement ----
+  // Placement
   /** Catalog id currently armed for placement, or null. */
   placingDefinitionId: string | null
+  /** Size chosen for the armed item. Null means the catalog size. */
+  placingSize: Dimensions | null
+  placingWindow: boolean
   armPlacement: (definitionId: string) => void
+  armWindow: () => void
   cancelPlacement: () => void
+  setPlacingSize: (patch: Partial<Dimensions>) => void
 
-  // ---- Objects ----
+  // Objects
   objects: PlacedObject[]
   selectedId: string | null
-
   placeObject: (position: { x: number; z: number }) => void
   selectObject: (id: string | null) => void
   moveSelected: (position: { x: number; z: number }) => void
   rotateSelected: (direction?: 1 | -1) => void
+  setSelectedSize: (patch: Partial<Dimensions>) => void
   deleteSelected: () => void
+
+  // Windows
+  windows: RoomWindow[]
+  selectedWindowId: string | null
+  selectWindow: (id: string) => void
+  placeWindow: (wall: WindowWall, offset: number) => void
+  moveWindow: (id: string, offset: number) => void
+  updateSelectedWindow: (patch: Partial<Pick<RoomWindow, 'width' | 'height' | 'sill' | 'offset'>>) => void
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -141,52 +239,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setRoomDimensions: (next) =>
     set((state) => {
       const room: RoomDimensions = {
-        length: clamp(
-          next.length ?? state.room.length,
-          ROOM_LIMITS.length.min,
-          ROOM_LIMITS.length.max,
-        ),
+        length: clamp(next.length ?? state.room.length, ROOM_LIMITS.length.min, ROOM_LIMITS.length.max),
         width: clamp(next.width ?? state.room.width, ROOM_LIMITS.width.min, ROOM_LIMITS.width.max),
-        height: clamp(
-          next.height ?? state.room.height,
-          ROOM_LIMITS.height.min,
-          ROOM_LIMITS.height.max,
-        ),
+        height: clamp(next.height ?? state.room.height, ROOM_LIMITS.height.min, ROOM_LIMITS.height.max),
       }
-
-      // Re-clamp every object so a shrinking room never leaves furniture
-      // outside the walls. Objects are nudged back inside gracefully.
-      const reclamped = state.objects.map((obj) => {
-        const def = getDefinition(obj.definitionId)
-        if (!def) return obj
-        return { ...obj, position: clampToRoom(obj.position, def.dimensions, obj.rotationY, room) }
-      })
-
-      // Re-settle stacking: clamping can slide objects apart, so recompute each
-      // object's resting height against the new layout (lowest first, so a
-      // support's baseY is finalized before anything resting on it).
-      const order = [...reclamped].sort((a, b) => a.baseY - b.baseY)
-      const settled = new Map<string, PlacedObject>()
-      for (const obj of order) {
-        const def = getDefinition(obj.definitionId)
-        if (!def) {
-          settled.set(obj.id, obj)
-          continue
-        }
-        const others = reclamped.map((o) => settled.get(o.id) ?? o)
-        const next = { ...obj }
-        next.baseY = computeBaseY(next, def, others, obj.id)
-        settled.set(obj.id, next)
+      return {
+        room,
+        objects: settleObjects(state.objects, room),
+        windows: settleWindows(state.windows, room),
+        ...pushEditHistory(state, 'room'),
       }
-      const objects = reclamped.map((o) => settled.get(o.id) ?? o)
-
-      return { room, objects }
     }),
 
   saveToStorage: () => {
-    const { room, objects } = get()
+    const { room, objects, windows } = get()
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ room, objects }))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ room, objects, windows }))
       return true
     } catch {
       return false
@@ -197,18 +265,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (!raw) return false
-      const parsed = JSON.parse(raw) as { room?: RoomDimensions; objects?: PlacedObject[] }
+      const parsed = JSON.parse(raw) as {
+        room?: RoomDimensions
+        objects?: PlacedObject[]
+        windows?: RoomWindow[]
+      }
       if (!parsed.room || !Array.isArray(parsed.objects)) return false
-      // Drop any objects whose catalog definition no longer exists.
       const objects = parsed.objects.filter((o) => getDefinition(o.definitionId))
+      const windows = (parsed.windows ?? []).filter((w) => WINDOW_WALLS.includes(w.wall))
       set({
         room: parsed.room,
         objects,
+        windows,
         selectedId: null,
+        selectedWindowId: null,
         placingDefinitionId: null,
+        placingSize: null,
+        placingWindow: false,
         past: [],
         future: [],
         dragSnapshot: null,
+        editKey: null,
       })
       return true
     } catch {
@@ -227,12 +304,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   clearRoom: () =>
     set((state) => {
       if (state.objects.length === 0) return state
-      return { objects: [], selectedId: null, placingDefinitionId: null, ...pushHistory(state) }
+      return {
+        objects: [],
+        selectedId: null,
+        placingDefinitionId: null,
+        placingSize: null,
+        ...pushHistory(state),
+      }
     }),
 
   past: [],
   future: [],
   dragSnapshot: null,
+  editKey: null,
+  editAt: 0,
 
   beginMove: () => set((state) => ({ dragSnapshot: snapshotOf(state) })),
 
@@ -245,8 +330,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         future: [snapshotOf(state), ...state.future],
         room: previous.room,
         objects: previous.objects,
+        windows: previous.windows,
         selectedId: previous.objects.some((o) => o.id === state.selectedId) ? state.selectedId : null,
+        selectedWindowId: previous.windows.some((w) => w.id === state.selectedWindowId)
+          ? state.selectedWindowId
+          : null,
         dragSnapshot: null,
+        editKey: null,
       }
     }),
 
@@ -259,8 +349,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         future: state.future.slice(1),
         room: next.room,
         objects: next.objects,
+        windows: next.windows,
         selectedId: next.objects.some((o) => o.id === state.selectedId) ? state.selectedId : null,
+        selectedWindowId: next.windows.some((w) => w.id === state.selectedWindowId)
+          ? state.selectedWindowId
+          : null,
         dragSnapshot: null,
+        editKey: null,
       }
     }),
 
@@ -274,7 +369,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         id: nextInstanceId(def.id),
         position: clampToRoom(
           { x: source.position.x + 0.3, z: source.position.z + 0.3 },
-          def.dimensions,
+          dimensionsOf(source, def),
           source.rotationY,
           state.room,
         ),
@@ -284,38 +379,65 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
 
   placingDefinitionId: null,
+  placingSize: null,
+  placingWindow: false,
+
   armPlacement: (definitionId) =>
-    set({ placingDefinitionId: definitionId, selectedId: null }),
-  cancelPlacement: () => set({ placingDefinitionId: null }),
+    set({
+      placingDefinitionId: definitionId,
+      placingSize: null,
+      placingWindow: false,
+      selectedId: null,
+      selectedWindowId: null,
+    }),
+  armWindow: () =>
+    set({
+      placingWindow: true,
+      placingDefinitionId: null,
+      placingSize: null,
+      selectedId: null,
+      selectedWindowId: null,
+    }),
+  cancelPlacement: () => set({ placingDefinitionId: null, placingSize: null, placingWindow: false }),
+
+  setPlacingSize: (patch) =>
+    set((state) => {
+      const def = state.placingDefinitionId ? getDefinition(state.placingDefinitionId) : undefined
+      if (!def?.resize) return state
+      const base = state.placingSize ?? def.dimensions
+      return { placingSize: clampSize(def, { ...base, ...patch }, state.room) }
+    }),
 
   objects: [],
   selectedId: null,
 
   placeObject: (position) => {
-    const { placingDefinitionId, room } = get()
+    const { placingDefinitionId, placingSize, room } = get()
     if (!placingDefinitionId) return
     const def = getDefinition(placingDefinitionId)
     if (!def) return
 
-    const clamped = clampToRoom(position, def.dimensions, 0, room)
+    const dims = placingSize ?? def.dimensions
     const obj: PlacedObject = {
       id: nextInstanceId(def.id),
       definitionId: def.id,
-      position: clamped,
+      position: clampToRoom(position, dims, 0, room),
       baseY: 0,
       rotationY: 0,
+      ...(placingSize ? { size: placingSize } : {}),
     }
-    // Rest on top of whatever it overlaps (e.g. a monitor dropped on a desk).
     obj.baseY = computeBaseY(obj, def, get().objects, obj.id)
     // Placement stays armed so users can drop several of the same item.
     set((state) => ({
       objects: [...state.objects, obj],
       selectedId: obj.id,
+      selectedWindowId: null,
       ...pushHistory(state),
     }))
   },
 
-  selectObject: (id) => set({ selectedId: id, placingDefinitionId: null }),
+  selectObject: (id) =>
+    set({ selectedId: id, selectedWindowId: null, placingDefinitionId: null, placingSize: null, placingWindow: false }),
 
   moveSelected: (position) =>
     set((state) => {
@@ -327,7 +449,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         if (!def) return obj
         const moved: PlacedObject = {
           ...obj,
-          position: clampToRoom(position, def.dimensions, obj.rotationY, state.room),
+          position: clampToRoom(position, dimensionsOf(obj, def), obj.rotationY, state.room),
         }
         moved.baseY = computeBaseY(moved, def, state.objects, movingId)
         return moved
@@ -338,6 +460,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           past: [...state.past.slice(-(HISTORY_LIMIT - 1)), state.dragSnapshot],
           future: [],
           dragSnapshot: null,
+          editKey: null,
         }
       }
       return { objects }
@@ -352,26 +475,107 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         const def = getDefinition(obj.definitionId)
         if (!def) return obj
         const rotationY = rotateQuarter(obj.rotationY, direction)
-        // Re-clamp because the footprint changes on a quarter turn.
+        const size = obj.size && def.resize ? clampSize(def, obj.size, state.room, rotationY) : obj.size
         const rotated: PlacedObject = {
           ...obj,
           rotationY,
-          position: clampToRoom(obj.position, def.dimensions, rotationY, state.room),
+          ...(size ? { size } : {}),
         }
-        // Footprint changed, so what it rests on may have changed too.
+        rotated.position = clampToRoom(obj.position, dimensionsOf(rotated, def), rotationY, state.room)
         rotated.baseY = computeBaseY(rotated, def, state.objects, movingId)
         return rotated
       })
       return { objects, ...pushHistory(state) }
     }),
 
+  setSelectedSize: (patch) =>
+    set((state) => {
+      const obj = state.objects.find((o) => o.id === state.selectedId)
+      const def = obj ? getDefinition(obj.definitionId) : undefined
+      if (!obj || !def?.resize) return state
+      const size = clampSize(def, { ...dimensionsOf(obj, def), ...patch }, state.room, obj.rotationY)
+      const resized: PlacedObject = {
+        ...obj,
+        size,
+        position: clampToRoom(obj.position, size, obj.rotationY, state.room),
+      }
+      resized.baseY = computeBaseY(resized, def, state.objects, obj.id)
+      return {
+        objects: state.objects.map((o) => (o.id === obj.id ? resized : o)),
+        ...pushEditHistory(state, `size:${obj.id}`),
+      }
+    }),
+
   deleteSelected: () =>
     set((state) => {
+      if (state.selectedWindowId) {
+        return {
+          windows: state.windows.filter((w) => w.id !== state.selectedWindowId),
+          selectedWindowId: null,
+          ...pushHistory(state),
+        }
+      }
       if (!state.selectedId) return state
       return {
         objects: state.objects.filter((o) => o.id !== state.selectedId),
         selectedId: null,
         ...pushHistory(state),
+      }
+    }),
+
+  windows: [],
+  selectedWindowId: null,
+
+  selectWindow: (id) =>
+    set({ selectedWindowId: id, selectedId: null, placingDefinitionId: null, placingSize: null, placingWindow: false }),
+
+  placeWindow: (wall, offset) =>
+    set((state) => {
+      if (!state.placingWindow) return state
+      const sized = clampWindowSize({ wall, offset, ...DEFAULT_WINDOW }, state.room)
+      const resolved = resolveOffset(sized, state.windows, state.room)
+      if (resolved === null) return state
+      const win: RoomWindow = { id: nextInstanceId('window'), ...sized, offset: resolved }
+      return {
+        windows: [...state.windows, win],
+        selectedWindowId: win.id,
+        placingWindow: false,
+        ...pushHistory(state),
+      }
+    }),
+
+  moveWindow: (id, offset) =>
+    set((state) => {
+      const win = state.windows.find((w) => w.id === id)
+      if (!win) return state
+      const others = state.windows.filter((w) => w.id !== id)
+      const resolved = resolveOffset({ ...win, offset }, others, state.room)
+      if (resolved === null || Math.abs(resolved - win.offset) < 1e-4) return state
+      const windows = state.windows.map((w) => (w.id === id ? { ...w, offset: resolved } : w))
+      if (state.dragSnapshot) {
+        return {
+          windows,
+          past: [...state.past.slice(-(HISTORY_LIMIT - 1)), state.dragSnapshot],
+          future: [],
+          dragSnapshot: null,
+          editKey: null,
+        }
+      }
+      return { windows }
+    }),
+
+  updateSelectedWindow: (patch) =>
+    set((state) => {
+      const win = state.windows.find((w) => w.id === state.selectedWindowId)
+      if (!win) return state
+      const merged = clampWindowSize({ ...win, ...patch }, state.room)
+      const others = state.windows.filter((w) => w.id !== win.id)
+      const resolved = resolveOffset(merged, others, state.room)
+      if (resolved === null) return state
+      const next: RoomWindow = { ...merged, id: win.id, offset: resolved }
+      return {
+        windows: state.windows.map((w) => (w.id === win.id ? next : w)),
+        ...pushEditHistory(state, `window:${win.id}`),
       }
     }),
 }))

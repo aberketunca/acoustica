@@ -10,6 +10,7 @@ export function Viewport() {
 
   const objectCount = useEditorStore((s) => s.objects.length)
   const placing = useEditorStore((s) => s.placingDefinitionId)
+  const placingWindow = useEditorStore((s) => s.placingWindow)
 
   const handleReady = useCallback((handle: SceneHandle) => {
     sceneRef.current = handle
@@ -45,12 +46,16 @@ export function Viewport() {
         </button>
       </div>
 
-      {objectCount === 0 && !placing && (
+      {objectCount === 0 && !placing && !placingWindow && (
         <div className={styles.hint}>Pick an object from the catalog, then click the floor.</div>
       )}
 
       {placing && (
         <div className={styles.hint}>Click the floor to place. Esc to cancel.</div>
+      )}
+
+      {placingWindow && (
+        <div className={styles.hint}>Click a wall to place the window. Esc to cancel.</div>
       )}
     </div>
   )

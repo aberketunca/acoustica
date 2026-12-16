@@ -37,14 +37,14 @@ export function useKeyboardShortcuts() {
       }
 
       if (e.key === 'Escape') {
-        if (store.placingDefinitionId) store.cancelPlacement()
-        else if (store.selectedId) store.selectObject(null)
+        if (store.placingDefinitionId || store.placingWindow) store.cancelPlacement()
+        else if (store.selectedId || store.selectedWindowId) store.selectObject(null)
         return
       }
 
-      if (!store.selectedId) return
+      if (!store.selectedId && !store.selectedWindowId) return
 
-      if (e.key === 'r' || e.key === 'R') {
+      if (store.selectedId && (e.key === 'r' || e.key === 'R')) {
         store.rotateSelected(e.shiftKey ? -1 : 1)
         e.preventDefault()
       } else if (e.key === 'Delete' || e.key === 'Backspace') {

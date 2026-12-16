@@ -1,7 +1,15 @@
-import type { Dimensions, RoomDimensions } from '../types'
+import type { Dimensions, FurnitureDefinition, PlacedObject, RoomDimensions } from '../types'
 
 const HALF_PI = Math.PI / 2
 const TWO_PI = Math.PI * 2
+
+/** Size of a placed object: the user's size if set, else the catalog size. */
+export function dimensionsOf(obj: PlacedObject, def: FurnitureDefinition): Dimensions {
+  return obj.size ?? def.dimensions
+}
+
+/** Objects thinner than this (rugs) are floor coverings and never support others. */
+const FLAT_HEIGHT = 0.05
 
 /** Clamp a value into [min, max]. */
 export function clamp(value: number, min: number, max: number): number {
@@ -128,6 +136,7 @@ export function resolveSupportHeight(
   let best = 0
   for (const c of candidates) {
     if (excludeIds.has(c.id)) continue
+    if (c.height < FLAT_HEIGHT) continue
     if (!footprintsOverlap(moverFootprint, c.footprint)) continue
     const top = c.baseY + c.height
     if (top > best) best = top

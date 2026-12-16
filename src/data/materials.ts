@@ -17,6 +17,8 @@ export const SURFACE_ABSORPTION = {
   wall: [0.1, 0.08, 0.05, 0.04, 0.04, 0.05] as AbsorptionBands,
   /** Wood floor on joists. */
   floor: [0.15, 0.11, 0.1, 0.07, 0.06, 0.07] as AbsorptionBands,
+  /** Single pane window glass. */
+  glass: [0.35, 0.25, 0.18, 0.12, 0.07, 0.04] as AbsorptionBands,
   /** Plaster ceiling. */
   ceiling: [0.1, 0.08, 0.05, 0.04, 0.04, 0.05] as AbsorptionBands,
 } as const

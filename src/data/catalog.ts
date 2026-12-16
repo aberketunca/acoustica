@@ -9,8 +9,17 @@ import type { FurnitureDefinition } from '../types'
 export const CATALOG: FurnitureDefinition[] = [
   // Bedroom
   {
+    id: 'single-bed',
+    label: 'Single Bed',
+    description: 'Single bed.',
+    category: 'Bedroom',
+    kind: 'bed',
+    dimensions: { width: 0.9, depth: 2.0, height: 0.6 },
+    color: '#8a6a48',
+  },
+  {
     id: 'bed',
-    label: 'Bed',
+    label: 'Double Bed',
     description: 'Double bed.',
     category: 'Bedroom',
     kind: 'bed',
@@ -25,6 +34,7 @@ export const CATALOG: FurnitureDefinition[] = [
     kind: 'wardrobe',
     dimensions: { width: 1.0, depth: 0.6, height: 2.0 },
     color: '#93704a',
+    resize: { width: { min: 0.6, max: 2.4 } },
   },
   {
     id: 'bookshelf',
@@ -34,6 +44,7 @@ export const CATALOG: FurnitureDefinition[] = [
     kind: 'bookshelf',
     dimensions: { width: 0.9, depth: 0.3, height: 1.8 },
     color: '#86633f',
+    resize: { width: { min: 0.5, max: 1.8 }, height: { min: 0.8, max: 2.2 } },
   },
   {
     id: 'nightstand',
@@ -92,6 +103,7 @@ export const CATALOG: FurnitureDefinition[] = [
     kind: 'desk',
     dimensions: { width: 1.4, depth: 0.7, height: 0.74 },
     color: '#7d5c3c',
+    resize: { width: { min: 0.8, max: 2.4 }, depth: { min: 0.5, max: 1.0 } },
   },
   {
     id: 'chair',
@@ -130,6 +142,7 @@ export const CATALOG: FurnitureDefinition[] = [
     kind: 'acousticPanel',
     dimensions: { width: 0.6, depth: 0.08, height: 1.2 },
     color: '#5b7a8c',
+    resize: { width: { min: 0.3, max: 1.2 }, height: { min: 0.6, max: 2.4 } },
   },
   {
     id: 'bass-trap',
@@ -148,6 +161,7 @@ export const CATALOG: FurnitureDefinition[] = [
     kind: 'rug',
     dimensions: { width: 1.6, depth: 1.1, height: 0.02 },
     color: '#8c4a3a',
+    resize: { width: { min: 0.6, max: 6 }, depth: { min: 0.6, max: 6 } },
   },
 ]
 

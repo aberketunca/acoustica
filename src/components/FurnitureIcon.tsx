@@ -6,7 +6,7 @@ import type { FurnitureKind } from '../types'
  * building tool palette rather than a chat interface.
  */
 interface Props {
-  kind: FurnitureKind
+  kind: FurnitureKind | 'window'
   size?: number
 }
 
@@ -104,6 +104,13 @@ export function FurnitureIcon({ kind, size = 28 }: Props) {
         <svg {...common}>
           <path d="M9 21h6l-1-6h-4z" />
           <path d="M12 15c0-3-2-5-5-5 0 3 2 5 5 5zM12 15c0-4 2-7 5-7 0 4-2 7-5 7z" />
+        </svg>
+      )
+    case 'window':
+      return (
+        <svg {...common}>
+          <rect x="5" y="4" width="14" height="16" rx="0.5" />
+          <path d="M12 4v16M5 12h14" />
         </svg>
       )
     case 'nightstand':

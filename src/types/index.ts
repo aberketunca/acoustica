@@ -59,6 +59,13 @@ export interface FurnitureDefinition {
   dimensions: Dimensions
   /** Primary base color (hex) for the rendered geometry. */
   color: string
+  /** Dimensions the user may change, with their limits in meters. */
+  resize?: Partial<Record<keyof Dimensions, ResizeRange>>
+}
+
+export interface ResizeRange {
+  min: number
+  max: number
 }
 
 /**
@@ -80,6 +87,23 @@ export interface PlacedObject {
   baseY: number
   /** Rotation about the vertical (Y) axis, in radians. Snapped to 90° steps. */
   rotationY: number
+  /** User chosen size. Falls back to the catalog dimensions when absent. */
+  size?: Dimensions
+}
+
+/** Walls that can hold a window. The front wall is the open side of the cutaway. */
+export type WindowWall = 'back' | 'left' | 'right'
+
+/** A window cut into a wall. All values are meters. */
+export interface RoomWindow {
+  id: string
+  wall: WindowWall
+  /** Position of the window center along the wall, from the wall center. */
+  offset: number
+  width: number
+  height: number
+  /** Height of the bottom edge above the floor. */
+  sill: number
 }
 
 /** Room dimensions, in meters. Single source of truth lives in the store. */

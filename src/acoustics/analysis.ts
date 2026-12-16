@@ -1,7 +1,14 @@
-import type { FurnitureDefinition, FurnitureKind, PlacedObject, RoomDimensions, Rt60Estimate } from '../types'
+import type {
+  FurnitureDefinition,
+  FurnitureKind,
+  PlacedObject,
+  RoomDimensions,
+  RoomWindow,
+  Rt60Estimate,
+} from '../types'
 import { FREQUENCY_BANDS } from '../types'
 import { getDefinition } from '../data/catalog'
-import { footprintHalfExtents } from '../utils/geometry'
+import { dimensionsOf, footprintHalfExtents } from '../utils/geometry'
 import { estimateRt60 } from './rt60'
 import { axialModes, coincidentModes, schroederHz, type ModeAxis, type RoomMode } from './modes'
 
@@ -76,7 +83,7 @@ function distance(ax: number, az: number, bx: number, bz: number): number {
 
 /** Gap in meters from an item's footprint to its nearest wall. */
 function nearestWallGap(item: Item, room: RoomDimensions): number {
-  const { halfX, halfZ } = footprintHalfExtents(item.def.dimensions, item.obj.rotationY)
+  const { halfX, halfZ } = footprintHalfExtents(dimensionsOf(item.obj, item.def), item.obj.rotationY)
   const { x, z } = item.obj.position
   return Math.min(
     x - halfX + room.length / 2,
@@ -185,7 +192,7 @@ function monitorNotes(items: Item[], room: RoomDimensions, hasSeat: boolean): No
   itemsOf(items, 'studioMonitor').forEach((m, i) => {
     const pin = (): NoteMarker => ({
       x: m.obj.position.x,
-      y: m.obj.baseY + m.def.dimensions.height + 0.3,
+      y: m.obj.baseY + dimensionsOf(m.obj, m.def).height + 0.3,
       z: m.obj.position.z,
       kind: 'pin',
       ok: false,
@@ -200,7 +207,7 @@ function monitorNotes(items: Item[], room: RoomDimensions, hasSeat: boolean): No
       })
     }
     if (hasSeat) {
-      const tweeter = m.obj.baseY + m.def.dimensions.height * 0.75
+      const tweeter = m.obj.baseY + dimensionsOf(m.obj, m.def).height * 0.75
       const diff = EAR_HEIGHT - tweeter
       if (Math.abs(diff) > 0.35) {
         notes.push({
@@ -219,7 +226,7 @@ function seatNotes(seat: Item, room: RoomDimensions): Note[] {
   const notes: Note[] = []
   const pin = (): NoteMarker => ({
     x: seat.obj.position.x,
-    y: seat.obj.baseY + seat.def.dimensions.height + 0.3,
+    y: seat.obj.baseY + dimensionsOf(seat.obj, seat.def).height + 0.3,
     z: seat.obj.position.z,
     kind: 'pin',
     ok: false,
@@ -261,7 +268,7 @@ function triangleNotes(monitors: Item[], seat: Item): Note[] {
   const mean = (da + db) / 2
   const marker: NoteMarker = {
     x: seat.obj.position.x,
-    y: seat.obj.baseY + seat.def.dimensions.height + 0.3,
+    y: seat.obj.baseY + dimensionsOf(seat.obj, seat.def).height + 0.3,
     z: seat.obj.position.z,
     kind: 'pin',
     ok: false,
@@ -298,7 +305,7 @@ function reflectionNotes(
   for (const m of itemsOf(items, 'studioMonitor')) {
     const source = { x: m.obj.position.x, z: m.obj.position.z }
     const listener = { x: seat.obj.position.x, z: seat.obj.position.z }
-    const sourceY = m.obj.baseY + m.def.dimensions.height * 0.75
+    const sourceY = m.obj.baseY + dimensionsOf(m.obj, m.def).height * 0.75
     for (const wall of walls) {
       const p = reflectionPoint(source, listener, wall, room)
       const toWall = distance(source.x, source.z, p.x, p.z)
@@ -308,7 +315,7 @@ function reflectionNotes(
         (pn) =>
           distance(pn.obj.position.x, pn.obj.position.z, p.x, p.z) < PANEL_REACH &&
           y >= pn.obj.baseY - 0.2 &&
-          y <= pn.obj.baseY + pn.def.dimensions.height + 0.2,
+          y <= pn.obj.baseY + dimensionsOf(pn.obj, pn.def).height + 0.2,
       )
       const marker: NoteMarker = { x: p.x, y, z: p.z, kind: 'ring', wall, ok: covered }
       if (covered) okMarkers.push(marker)
@@ -335,8 +342,12 @@ function reflectionNotes(
  * rule of thumb on top of the RT60 estimate and axial modes. It points at spots
  * and does not score the room.
  */
-export function analyze(room: RoomDimensions, objects: PlacedObject[]): Analysis {
-  const rt60 = estimateRt60(room, objects)
+export function analyze(
+  room: RoomDimensions,
+  objects: PlacedObject[],
+  windows: RoomWindow[] = [],
+): Analysis {
+  const rt60 = estimateRt60(room, objects, windows)
   const modes = axialModes(room)
   const midRt60 = ((rt60.seconds[2] ?? 0) + (rt60.seconds[3] ?? 0)) / 2
 
