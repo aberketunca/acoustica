@@ -139,3 +139,12 @@
 .categoryTitle {
   font-weight: 700;
 }
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 100%;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+}

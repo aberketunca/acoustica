@@ -3,6 +3,8 @@ import styles from './CatalogSidebar.module.css'
 import { CATALOG } from '../data/catalog'
 import type { CatalogCategory, FurnitureDefinition } from '../types'
 import { useEditorStore } from '../store/useEditorStore'
+import { isCompactScreen, useUiStore } from '../store/useUiStore'
+import { PanelHeader } from './PanelHeader'
 import { FurnitureIcon } from './FurnitureIcon'
 
 const CATEGORY_ORDER: CatalogCategory[] = ['Bedroom', 'Living', 'Studio', 'Acoustic Treatment']
@@ -14,6 +16,7 @@ export function CatalogSidebar() {
   const cancelPlacement = useEditorStore((s) => s.cancelPlacement)
   const placingWindow = useEditorStore((s) => s.placingWindow)
   const armWindow = useEditorStore((s) => s.armWindow)
+  const setOpen = useUiStore((s) => s.setOpen)
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -27,8 +30,13 @@ export function CatalogSidebar() {
   }, [query])
 
   const handleClick = (def: FurnitureDefinition) => {
-    if (placingDefinitionId === def.id) cancelPlacement()
-    else armPlacement(def.id)
+    if (placingDefinitionId === def.id) {
+      cancelPlacement()
+      return
+    }
+    armPlacement(def.id)
+    // On a small screen the panel would cover the room, so get out of the way.
+    if (isCompactScreen()) setOpen('catalog', false)
   }
 
   const showWindow = !query.trim() || 'window'.includes(query.trim().toLowerCase())
@@ -37,8 +45,8 @@ export function CatalogSidebar() {
 
   return (
     <aside className={styles.sidebar} aria-label="Catalog">
+      <PanelHeader title="Catalog" onClose={() => setOpen('catalog', false)} />
       <div className={styles.header}>
-        <h2 className={styles.heading}>Catalog</h2>
         <input
           className={styles.search}
           type="search"
@@ -87,7 +95,14 @@ export function CatalogSidebar() {
               <li>
                 <button
                   className={`${styles.card} ${placingWindow ? styles.cardActive : ''}`}
-                  onClick={() => (placingWindow ? cancelPlacement() : armWindow())}
+                  onClick={() => {
+                    if (placingWindow) {
+                      cancelPlacement()
+                      return
+                    }
+                    armWindow()
+                    if (isCompactScreen()) setOpen('catalog', false)
+                  }}
                   aria-pressed={placingWindow}
                   title="Place a window on a wall"
                 >

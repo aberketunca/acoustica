@@ -2,14 +2,14 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  width: 100%;
   overflow: hidden;
 }
 
 /*
- * The viewport fills the stage; catalog and inspector float above it as
- * building tool panels, so the 3D room dominates the screen rather than
- * sitting inside a dashboard.
+ * The viewport fills the stage; the tool panels float above it, so the 3D room
+ * dominates the screen rather than sitting inside a dashboard.
  */
 .stage {
   position: relative;
@@ -21,8 +21,8 @@
 .panelRight {
   position: absolute;
   top: 14px;
-  /* Cap height so panels can scroll, but size to content when short so they
-     read as floating tool palettes rather than full height dashboard columns. */
+  /* Cap height so panels scroll, but size to content when short so they read as
+     floating tool palettes rather than full height columns. */
   max-height: calc(100% - 28px);
   display: flex;
   pointer-events: none;
@@ -33,18 +33,17 @@
 }
 .panelRight {
   right: 14px;
+  flex-direction: column;
+  gap: 10px;
 }
 
-@media (max-width: 1024px) {
+/* Phones and small tablets: one panel at a time, full width, above the bottom bar. */
+@media (max-width: 900px) {
   .panelLeft,
   .panelRight {
-    top: 10px;
-    max-height: calc(100% - 20px);
-  }
-  .panelLeft {
-    left: 10px;
-  }
-  .panelRight {
-    right: 10px;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    max-height: calc(100% - 96px);
   }
 }

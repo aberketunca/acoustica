@@ -3,6 +3,7 @@ import styles from './Viewport.module.css'
 import { Scene, type SceneHandle } from '../scene/Scene'
 import { useEditorStore } from '../store/useEditorStore'
 import { useHoverStore } from '../store/useHoverStore'
+import { useUiStore, type PanelId } from '../store/useUiStore'
 import { getDefinition } from '../data/catalog'
 
 export function Viewport() {
@@ -16,16 +17,38 @@ export function Viewport() {
   const snap = useEditorStore((s) => s.snap)
   const setSnap = useEditorStore((s) => s.setSnap)
   const tip = useHoverStore((s) => s.tip)
+  const open = useUiStore((s) => s.open)
+  const togglePanel = useUiStore((s) => s.toggle)
 
   const handleReady = useCallback((handle: SceneHandle) => {
     sceneRef.current = handle
   }, [])
+
+  const panels: { id: PanelId; label: string }[] = [
+    { id: 'catalog', label: 'Catalog' },
+    { id: 'room', label: 'Room' },
+    { id: 'report', label: 'Report' },
+  ]
 
   return (
     <div className={styles.viewport}>
       <Scene showGrid={showGrid} showNotes={showNotes} onReady={handleReady} />
 
       <div className={styles.controls}>
+        <div className={styles.group}>
+          {panels.map(({ id, label }) => (
+            <button
+              key={id}
+              className={`${styles.ctrl} ${open[id] ? styles.ctrlActive : ''}`}
+              onClick={() => togglePanel(id)}
+              aria-pressed={open[id]}
+              title={open[id] ? `Close ${label}` : `Open ${label}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.group}>
         <button
           className={styles.ctrl}
           onClick={() => sceneRef.current?.resetCamera()}
@@ -57,6 +80,7 @@ export function Viewport() {
         >
           Markers
         </button>
+        </div>
       </div>
 
       {tip && (

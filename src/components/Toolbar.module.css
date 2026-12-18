@@ -87,3 +87,22 @@
 .mark {
   box-shadow: none;
 }
+
+@media (max-width: 520px) {
+  .toolbar {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .name {
+    font-size: 14px;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .btn,
+  .save {
+    padding: 7px 8px;
+    font-size: 12px;
+    min-width: 0;
+  }
+}

@@ -75,3 +75,10 @@ input {
 ::-webkit-scrollbar-thumb:hover {
   background: #5a8b94;
 }
+
+/* Keep phones from zooming the page when a field is focused. */
+@media (pointer: coarse) {
+  input {
+    font-size: 16px;
+  }
+}

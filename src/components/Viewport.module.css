@@ -13,12 +13,25 @@
 
 .controls {
   position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 12px;
+  left: 8px;
+  right: 8px;
   display: flex;
-  gap: 8px;
-  z-index: 4;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  z-index: 6;
+  /* Let drags through the gaps between buttons. */
+  pointer-events: none;
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.ctrl {
+  pointer-events: auto;
 }
 .ctrl {
   border: 1px solid var(--panel-border);
@@ -86,4 +99,22 @@
   font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .ctrl {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 480px) {
+  .ctrl {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+  .hint {
+    white-space: normal;
+    text-align: center;
+    max-width: calc(100% - 24px);
+  }
 }

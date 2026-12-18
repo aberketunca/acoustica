@@ -54,10 +54,13 @@ function planeOf(wall: WindowWall, room: { length: number; width: number; height
 export function Scene({ showGrid, showNotes, onReady }: SceneProps) {
   const room = useEditorStore((s) => s.room)
   // Elevated ~45 degree starting view scaled to the room size.
+  // On tall screens the room is wider than the view, so pull the camera back.
+  const aspect = typeof window === 'undefined' ? 1.6 : window.innerWidth / window.innerHeight
+  const fit = Math.min(1.8, Math.max(1, 0.75 / aspect))
   const camStart: [number, number, number] = [
-    room.length * 0.9 + 1.2,
-    room.height * 1.1 + 1.6,
-    room.width * 0.9 + 1.2,
+    (room.length * 0.9 + 1.2) * fit,
+    (room.height * 1.1 + 1.6) * fit,
+    (room.width * 0.9 + 1.2) * fit,
   ]
 
   return (

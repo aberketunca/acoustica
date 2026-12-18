@@ -197,3 +197,27 @@
   border: 2px solid var(--border);
   box-shadow: var(--bevel-in);
 }
+
+/* Panels share the right column and shrink to fit it. */
+.roomPanel {
+  flex: 0 1 auto;
+  flex-shrink: 0.25;
+  min-height: 120px;
+}
+.reportPanel {
+  flex: 1 1 auto;
+  min-height: 120px;
+}
+.sidebar .scroll {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 100%;
+  }
+  .roomPanel,
+  .reportPanel {
+    flex: 1 1 auto;
+  }
+}
