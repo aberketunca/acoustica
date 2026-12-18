@@ -40,6 +40,11 @@ The site is served from the root of its address, which is what the build expects
 - Undo and redo: Ctrl or Cmd + Z, Shift+Z or Y.
 - Esc cancels placement or clears the selection.
 - Camera: drag to orbit, scroll to zoom, right drag to pan.
+- Panels: Catalog, Room (dimensions and the selected item or window) and Report (notes,
+  reverb, modes) each have a close button, and the bottom bar reopens them. On a phone
+  they start closed, cover the full width, and open one at a time. Picking an item from
+  the catalog closes it so you can tap the floor to place. Touch works for orbit, zoom,
+  placing and dragging.
 - Save, Load, Clear: stored in local storage.
 - Snap (on by default): objects on the floor go flush against a wall when an edge is
   within 20 cm of it, so two walls make a corner. Elsewhere their edges align to the
