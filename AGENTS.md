@@ -1,6 +1,6 @@
-# akustikko project guidelines
+# coust project guidelines
 
-akustikko is a browser-based acoustic room planning tool. The core experience is a
+coust is a browser-based acoustic room planning tool. The core experience is a
 3D room builder inspired by The Sims Build/Buy mode: an elevated roughly 45 degree
 view of a room you furnish, with a freely rotatable camera, a furniture catalog, and
 direct placement, selection, movement, rotation, and deletion of objects.
@@ -9,7 +9,8 @@ These guidelines are persistent. Follow them in this session and every future on
 
 ## Product identity
 
-- The product is named **akustikko**. Never use the name AcoustiPlan anywhere: not in
+- The product is named **coust**. It was called akustikko before, so do not use that name
+  in new work. Never use the name AcoustiPlan anywhere: not in
   the interface, documentation, branding, package metadata, storage keys, or comments.
 - The room is the product. The 3D scene dominates the screen. Surrounding UI is a thin
   set of building tools and panels, not a dashboard that happens to embed a 3D view.
@@ -18,6 +19,7 @@ These guidelines are persistent. Follow them in this session and every future on
 
 - No emojis anywhere in the UI.
 - No AI-style or marketing language. No taglines, no "powered by", no persuasive copy.
+  Page titles and link previews carry the name only, with no description.
 - No decorative badges, pills, or "Coming soon" style labels.
 - No meaningless status readouts, arbitrary scores, or progress numbers that carry no
   real information.
