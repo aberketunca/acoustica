@@ -19,6 +19,18 @@ npm run typecheck
 npm run build
 ```
 
+## Deploy to Cloudflare
+
+`npm run build` writes the finished site to `out/`. It is 10 files and about 3.6 MB, plain
+static files with no server code. Upload that folder, not the project, which has thousands
+of files in `node_modules`.
+
+- Dashboard: Workers and Pages, create a Worker or Pages project with direct upload, and
+  drag in the `out` folder (or `out.zip`).
+- Command line: `npx wrangler deploy`. `wrangler.jsonc` already points at `out`.
+
+The site is served from the root of its address, which is what the build expects.
+
 ## Editor
 
 - Place: pick an item in the catalog, then click the floor. Placement stays armed.
@@ -38,7 +50,10 @@ npm run build
   Typed dimensions apply on Enter or when you leave the field.
 - Hover a marker in the room to see its issue next to the pointer and light up its line
   in Notes. Hover a note to light up its markers.
-- Items stack, so monitors can sit on a desk. Rugs always lie on the floor.
+- Items stack, so monitors can sit on a desk. Whatever rests on an item moves, turns and
+  duplicates with it. Delete the item or shrink it so the thing no longer fits, and what
+  was on it drops to the floor. Drag the top item away to detach it. Rugs always lie on
+  the floor.
 - Acoustic panels are wall mounted. Click near a wall and the panel hangs on the nearest
   one, facing the room. Drag it along the wall, or past a corner to the next wall. The
   mount height is set in the right panel. Panels follow their wall when the room resizes.

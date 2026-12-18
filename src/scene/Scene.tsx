@@ -102,7 +102,7 @@ function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps
   const markers = useMemo(() => analyze(room, objects, windows).markers, [room, objects, windows])
 
   const dragRef = useRef<Drag | null>(null)
-  const [dragging, setDragging] = useState(false)
+  const stopDragRef = useRef<(() => void) | null>(null)
   const [ghost, setGhost] = useState<{ x: number; z: number } | null>(null)
   const [windowHover, setWindowHover] = useState<{ wall: WindowWall; offset: number } | null>(null)
 
@@ -125,48 +125,58 @@ function SceneContents({ showGrid, showNotes, onReady, camStart }: ContentsProps
     if (!placingWindow) setWindowHover(null)
   }, [placingWindow])
 
-  const beginDrag = useCallback((drag: Drag) => {
-    dragRef.current = drag
-    setDragging(true)
-    if (controlsRef.current) controlsRef.current.enabled = false
-  }, [])
+  // Follow the pointer with a ray against the floor or wall plane while a drag
+  // is on, so other objects under the cursor never get in the way. Listeners are
+  // attached at once, so even a very quick click cannot leave a drag running.
+  const beginDrag = useCallback(
+    (drag: Drag) => {
+      stopDragRef.current?.()
+      dragRef.current = drag
+      if (controlsRef.current) controlsRef.current.enabled = false
 
-  const endDrag = useCallback(() => {
-    dragRef.current = null
-    setDragging(false)
-    if (controlsRef.current) controlsRef.current.enabled = true
-  }, [])
+      const raycaster = new THREE.Raycaster()
+      const ndc = new THREE.Vector2()
+      const hit = new THREE.Vector3()
 
-  // While dragging, follow the pointer with a ray against the floor or wall
-  // plane, so other objects under the cursor never get in the way.
-  useEffect(() => {
-    if (!dragging) return
-    const raycaster = new THREE.Raycaster()
-    const ndc = new THREE.Vector2()
-    const hit = new THREE.Vector3()
-    const onMove = (ev: PointerEvent) => {
-      const drag = dragRef.current
-      if (!drag) return
-      const rect = gl.domElement.getBoundingClientRect()
-      ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1)
-      raycaster.setFromCamera(ndc, camera)
-      const state = useEditorStore.getState()
-      if (drag.kind === 'object') {
-        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -drag.planeY)
-        if (raycaster.ray.intersectPlane(plane, hit)) {
-          state.moveSelected({ x: hit.x - drag.offset.x, z: hit.z - drag.offset.z })
-        }
-      } else if (raycaster.ray.intersectPlane(planeOf(drag.wall, state.room), hit)) {
-        state.moveWindow(drag.id, offsetFromPoint(drag.wall, hit) - drag.grab)
+      const stop = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', stop)
+        window.removeEventListener('pointercancel', stop)
+        dragRef.current = null
+        stopDragRef.current = null
+        if (controlsRef.current) controlsRef.current.enabled = true
       }
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', endDrag)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', endDrag)
-    }
-  }, [dragging, camera, gl, endDrag])
+      const onMove = (ev: PointerEvent) => {
+        // A move with no button held means the release happened out of sight.
+        if (ev.buttons === 0) {
+          stop()
+          return
+        }
+        const current = dragRef.current
+        if (!current) return
+        const rect = gl.domElement.getBoundingClientRect()
+        ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1)
+        raycaster.setFromCamera(ndc, camera)
+        const state = useEditorStore.getState()
+        if (current.kind === 'object') {
+          const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -current.planeY)
+          if (raycaster.ray.intersectPlane(plane, hit)) {
+            state.moveSelected({ x: hit.x - current.offset.x, z: hit.z - current.offset.z })
+          }
+        } else if (raycaster.ray.intersectPlane(planeOf(current.wall, state.room), hit)) {
+          state.moveWindow(current.id, offsetFromPoint(current.wall, hit) - current.grab)
+        }
+      }
+
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', stop)
+      window.addEventListener('pointercancel', stop)
+      stopDragRef.current = stop
+    },
+    [camera, gl],
+  )
+
+  useEffect(() => () => stopDragRef.current?.(), [])
 
   const handleStartDrag = useCallback(
     (id: string, event: ThreeEvent<PointerEvent>) => {

@@ -58,7 +58,7 @@ function collectStackedIds(rootId: string, candidates: SupportCandidate[]): Set<
       if (excluded.has(c.id)) continue
       for (const exId of excluded) {
         const support = byId.get(exId)
-        if (!support) continue
+        if (!support || support.height < FLAT_HEIGHT) continue
         if (
           Math.abs(c.baseY - (support.baseY + support.height)) < 0.001 &&
           footprintsOverlap(c.footprint, support.footprint)
@@ -120,6 +120,82 @@ function placeAt(
     placed.baseY = computeBaseY(placed, def, state.objects, obj.id)
   }
   return placed
+}
+
+
+/** Ids of everything resting on `rootId`, directly or through other items. */
+function dependentsOf(rootId: string, objects: PlacedObject[]): Set<string> {
+  const candidates: SupportCandidate[] = []
+  for (const o of objects) {
+    const d = getDefinition(o.definitionId)
+    if (!d || d.mount) continue
+    candidates.push(toCandidate(o, d))
+  }
+  const ids = collectStackedIds(rootId, candidates)
+  ids.delete(rootId)
+  return ids
+}
+
+/** Move followers by the same amount as the thing they rest on. */
+function shiftFollowers(
+  objects: PlacedObject[],
+  followers: Set<string>,
+  delta: { x: number; z: number; y: number },
+  room: RoomDimensions,
+): PlacedObject[] {
+  if (followers.size === 0) return objects
+  return objects.map((o) => {
+    if (!followers.has(o.id)) return o
+    const def = getDefinition(o.definitionId)
+    if (!def) return o
+    const position = clampToRoom(
+      { x: o.position.x + delta.x, z: o.position.z + delta.z },
+      dimensionsOf(o, def),
+      o.rotationY,
+      room,
+    )
+    return { ...o, position, baseY: Math.max(0, o.baseY + delta.y) }
+  })
+}
+
+/**
+ * A spot beside the original for a copy: the first side where it does not sit
+ * on top of anything. Falls back to a small offset when the room is crowded.
+ */
+function copySpot(
+  source: PlacedObject,
+  def: FurnitureDefinition,
+  state: { room: RoomDimensions; objects: PlacedObject[]; snap: boolean },
+): PlacedObject {
+  const dims = dimensionsOf(source, def)
+  const { halfX, halfZ } = footprintHalfExtents(dims, source.rotationY)
+  const gap = 0.05
+  const offsets: [number, number][] = [
+    [halfX * 2 + gap, 0],
+    [-(halfX * 2 + gap), 0],
+    [0, halfZ * 2 + gap],
+    [0, -(halfZ * 2 + gap)],
+  ]
+  const others = state.objects.filter((o) => o.id !== source.id)
+  let fallback: PlacedObject | null = null
+  for (const [dx, dz] of offsets) {
+    const copy = placeAt(
+      { ...source, id: nextInstanceId(def.id) },
+      def,
+      { x: source.position.x + dx, z: source.position.z + dz },
+      state,
+    )
+    fallback ??= copy
+    const footprint = makeFootprint(copy.position, dims, copy.rotationY)
+    const clear = !others.some((o) => {
+      const d = getDefinition(o.definitionId)
+      if (!d || d.mount || o.baseY !== copy.baseY) return false
+      if (dimensionsOf(o, d).height < FLAT_HEIGHT) return false
+      return footprintsOverlap(footprint, makeFootprint(o.position, dimensionsOf(o, d), o.rotationY))
+    })
+    if (clear && copy.baseY === source.baseY) return copy
+  }
+  return fallback ?? source
 }
 
 /** An object whose edge is within this distance of a wall counts as against it. */
@@ -467,13 +543,28 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const source = state.objects.find((o) => o.id === state.selectedId)
       const def = source ? getDefinition(source.definitionId) : undefined
       if (!source || !def) return state
-      const copy = placeAt(
-        { ...source, id: nextInstanceId(def.id) },
-        def,
-        { x: source.position.x + 0.3, z: source.position.z + 0.3 },
-        state,
-      )
-      return { objects: [...state.objects, copy], selectedId: copy.id, ...pushHistory(state) }
+      const copy = copySpot(source, def, state)
+      const delta = {
+        x: copy.position.x - source.position.x,
+        z: copy.position.z - source.position.z,
+        y: copy.baseY - source.baseY,
+      }
+      // Whatever rests on the original is copied along with it.
+      const followers = dependentsOf(source.id, state.objects)
+      const carried = shiftFollowers(
+        state.objects.filter((o) => followers.has(o.id)),
+        followers,
+        delta,
+        state.room,
+      ).map((o) => {
+        const d = getDefinition(o.definitionId)
+        return { ...o, id: nextInstanceId(d?.id ?? 'item') }
+      })
+      return {
+        objects: [...state.objects, copy, ...carried],
+        selectedId: copy.id,
+        ...pushHistory(state),
+      }
     }),
 
   placingDefinitionId: null,
@@ -539,13 +630,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   moveSelected: (position) =>
     set((state) => {
       const movingId = state.selectedId
-      if (!movingId) return state
-      const objects = state.objects.map((obj) => {
-        if (obj.id !== movingId) return obj
-        const def = getDefinition(obj.definitionId)
-        if (!def) return obj
-        return placeAt(obj, def, position, state)
-      })
+      const current = state.objects.find((o) => o.id === movingId)
+      const def = current ? getDefinition(current.definitionId) : undefined
+      if (!movingId || !current || !def) return state
+      const placed = placeAt(current, def, position, state)
+      const delta = {
+        x: placed.position.x - current.position.x,
+        z: placed.position.z - current.position.z,
+        y: placed.baseY - current.baseY,
+      }
+      const followers = dependentsOf(movingId, state.objects)
+      const objects = shiftFollowers(
+        state.objects.map((o) => (o.id === movingId ? placed : o)),
+        followers,
+        delta,
+        state.room,
+      )
       if (state.dragSnapshot) {
         return {
           objects,
@@ -561,14 +661,34 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   rotateSelected: (direction = 1) =>
     set((state) => {
       const movingId = state.selectedId
-      if (!movingId) return state
-      const objects = state.objects.map((obj) => {
-        if (obj.id !== movingId) return obj
-        const def = getDefinition(obj.definitionId)
-        if (!def || def.mount) return obj
-        const rotationY = rotateQuarter(obj.rotationY, direction)
-        const size = obj.size && def.resize ? clampSize(def, obj.size, state.room, rotationY) : obj.size
-        return placeAt({ ...obj, rotationY, ...(size ? { size } : {}) }, def, obj.position, state)
+      const current = state.objects.find((o) => o.id === movingId)
+      const def = current ? getDefinition(current.definitionId) : undefined
+      if (!movingId || !current || !def || def.mount) return state
+      const rotationY = rotateQuarter(current.rotationY, direction)
+      const size = current.size && def.resize ? clampSize(def, current.size, state.room, rotationY) : current.size
+      const placed = placeAt({ ...current, rotationY, ...(size ? { size } : {}) }, def, current.position, state)
+      const followers = dependentsOf(movingId, state.objects)
+      const objects = state.objects.map((o) => {
+        if (o.id === movingId) return placed
+        if (!followers.has(o.id)) return o
+        const d = getDefinition(o.definitionId)
+        if (!d) return o
+        // Turn the item around the middle of what it rests on.
+        const rx = o.position.x - current.position.x
+        const rz = o.position.z - current.position.z
+        const [nx, nz] = direction === 1 ? [rz, -rx] : [-rz, rx]
+        const turned = rotateQuarter(o.rotationY, direction)
+        return {
+          ...o,
+          rotationY: turned,
+          position: clampToRoom(
+            { x: placed.position.x + nx, z: placed.position.z + nz },
+            dimensionsOf(o, d),
+            turned,
+            state.room,
+          ),
+          baseY: Math.max(0, o.baseY + placed.baseY - current.baseY),
+        }
       })
       return { objects, ...pushHistory(state) }
     }),
@@ -581,7 +701,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const size = clampSize(def, { ...dimensionsOf(obj, def), ...patch }, state.room, obj.rotationY)
       const resized = placeAt({ ...obj, size }, def, obj.position, state, false)
       return {
-        objects: state.objects.map((o) => (o.id === obj.id ? resized : o)),
+        // Settling lets anything that no longer fits on top drop to the floor.
+        objects: settleObjects(
+          state.objects.map((o) => (o.id === obj.id ? resized : o)),
+          state.room,
+        ),
         ...pushEditHistory(state, `size:${obj.id}`),
       }
     }),
@@ -609,7 +733,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
       if (!state.selectedId) return state
       return {
-        objects: state.objects.filter((o) => o.id !== state.selectedId),
+        // Anything that was resting on it drops to what is below.
+        objects: settleObjects(
+          state.objects.filter((o) => o.id !== state.selectedId),
+          state.room,
+        ),
         selectedId: null,
         ...pushHistory(state),
       }
