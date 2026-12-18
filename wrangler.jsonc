@@ -1,6 +1,6 @@
 {
   // Static site served by a Cloudflare Worker. No Worker script is needed.
-  "name": "akustikko",
+  "name": "coust",
   "compatibility_date": "2026-12-18",
   "assets": {
     "directory": "./out"

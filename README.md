@@ -5,7 +5,7 @@ acoustica is a browser-based 3D room builder for acoustic planning. You build a 
 set its dimensions, and arrange furniture and studio equipment from a catalog, viewed
 in an elevated Sims style perspective with a freely rotatable camera.
 =======
-akustikko is a browser based 3D room builder for acoustic planning, styled like a PS1 era
+coust is a browser based 3D room builder for acoustic planning, styled like a PS1 era
 game. Build a room, furnish it, and get rough estimates of where it is likely to have
 acoustic problems.
 >>>>>>> bf9f495 (feat(acoustics): add room modes, RT60 analysis, and PS1 visual style)

@@ -1,9 +1,9 @@
 {
-  "name": "akustikko",
+  "name": "coust",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "akustikko, a browser-based 3D room builder for acoustic planning",
+  "description": "coust, a browser based 3D room builder",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

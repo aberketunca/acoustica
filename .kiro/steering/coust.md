@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# akustikko project guidelines
+# coust project guidelines
 
 These guidelines are persistent and apply to every session. The full project
 guidelines live in the root AGENTS.md file, included here so they stay active:
@@ -11,7 +11,8 @@ guidelines live in the root AGENTS.md file, included here so they stay active:
 
 In short:
 
-- The product is named akustikko. Never use the name AcoustiPlan anywhere.
+- The product is named coust (formerly akustikko, do not use that name in new work).
+  Never use the name AcoustiPlan anywhere. Link previews carry the name only.
 - The 3D room is the product and dominates the screen. Surrounding UI is a thin set of
   room-building tools, not a dashboard with an embedded viewport.
 - No emojis, marketing or AI-style language, decorative badges, meaningless status

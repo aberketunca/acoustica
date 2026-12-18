@@ -30,7 +30,7 @@ export function Toolbar() {
     <header className={styles.toolbar}>
       <div className={styles.brand}>
         <span className={styles.mark} aria-hidden />
-        <span className={styles.name}>akustikko</span>
+        <span className={styles.name}>coust</span>
       </div>
 
       <div className={styles.actions}>

@@ -315,7 +315,9 @@ function clampSize(
   return next
 }
 
-const STORAGE_KEY = 'akustikko.room.v1'
+const STORAGE_KEY = 'coust.room.v1'
+/** Key used before the rename. Still read so existing saves keep loading. */
+const PREVIOUS_STORAGE_KEY = 'akustikko.room.v1'
 const HISTORY_LIMIT = 50
 const EDIT_GROUP_MS = 1200
 
@@ -436,7 +438,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   loadFromStorage: () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
+      const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(PREVIOUS_STORAGE_KEY)
       if (!raw) return false
       const parsed = JSON.parse(raw) as {
         room?: RoomDimensions
@@ -474,7 +476,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   hasSavedRoom: () => {
     try {
-      return localStorage.getItem(STORAGE_KEY) !== null
+      return localStorage.getItem(STORAGE_KEY) !== null || localStorage.getItem(PREVIOUS_STORAGE_KEY) !== null
     } catch {
       return false
     }

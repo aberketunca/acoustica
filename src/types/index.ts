@@ -1,5 +1,5 @@
 /**
- * Core domain types for akustikko.
+ * Core domain types for coust.
  *
  * All spatial values use METERS as the world unit. The 3D scene maps world
  * units 1:1 to meters so the room, grid, and furniture stay geometrically
